@@ -36,10 +36,11 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Release Signing
 
-The current public APK is signed with the replacement Knurl signing key generated after
-the original key was lost in the 2026-09-16 computer rebuild. It cannot update installations
-signed with the old key; affected users must use the documented recovery-snapshot migration.
-The keystore is not stored in the repository.
+Knurl is signed with its original key (certificate `03:0F:60:F9...`), the one used
+from v1.8 to v1.9.1 and again from 1.10.1. Releases 1.9.2 and 1.10 were signed with a
+replacement key by mistake. Phones on those two releases move to 1.10.1 once with the
+recovery-snapshot migration; everyone else updates normally. The keystore is not stored in
+the repository.
 
 Before GitHub-hosted app updates are enabled, create a release keystore and configure `keystore.properties` locally or through GitHub Actions secrets. Android requires future APK updates to use the same package name and signing key.
 

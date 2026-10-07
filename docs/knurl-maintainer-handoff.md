@@ -13,6 +13,10 @@
 
 ## Signing-Key Recovery
 
+**Correction, 2026-10-07: the original key was never lost.** It was in WSL the whole time: `~/.android/debug.keystore` and `~/.android/knurl-signing-key-backup.keystore` on Kevin-PC, certificate `03:0F:60:F9...`. It is also in Vaultwarden, HomeOps > "Knurl APK signing keystore". The search below covered only Windows paths and `D:\`. Kevin chose to go back to the original key: 1.10.1 is 1.10 re-signed with it, so 1.9.1 installs update normally. Phones that installed 1.9.2 or 1.10 (replacement key) move back once with the recovery-snapshot migration. The replacement key stays in Vaultwarden ("Knurl APK signing keystore - replacement 9F:80") in case a 9F:80 install ever needs it, but no release is signed with it again.
+
+The history as recorded on 2026-10-05 follows.
+
 The original Knurl signing keystore was not found after the 2026-09-16 computer rebuild. It is considered lost. A replacement key was generated for the migration build, so the replacement APK cannot update existing installations; users must export their data, uninstall the old app, install the replacement, and import their data.
 
 Expected path:

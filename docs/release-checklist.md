@@ -106,12 +106,17 @@ does not match `knurlSigningSha256` in `gradle.properties`.
 - Backup: `~/.android/knurl-signing-key-backup.keystore`
 - Override for a one-off build: `-PknurlKeystore=/path/to/debug.keystore`
 
-The original Knurl key was lost in the 2026-09-16 computer rebuild. The current
-replacement key has fingerprint
-`9F:80:ED:DC:12:45:7E:AF:E4:71:11:3F:CB:E1:A1:E7:DD:66:25:02:6B:B5:01:18:73:62:21:FB:48:DD:B2:44`.
-It cannot update installations signed by the old key. The replacement build therefore
-requires the documented export, uninstall, reinstall, and import migration before users
-can continue with their existing data.
+**Sign with the original key, `03:0F:60:F9...`.** It lives in WSL `~/.android/debug.keystore`
+(plus `knurl-signing-key-backup.keystore`) and in Vaultwarden, HomeOps > "Knurl APK signing
+keystore". On 2026-10-05 it was wrongly declared lost: only the Windows profile was searched.
+A replacement key (`9F:80:ED...`) signed 1.9.2 and 1.10. From 1.10.1 on, every release is
+back on the original key, so 1.9.1 installs update normally. Phones that took 1.9.2 or 1.10
+move back once, using the recovery-snapshot migration.
+
+`C:\Users\kth10\.android\debug.keystore` on Windows still holds the replacement key, so
+a Windows build fails the fingerprint check. That is intended. Build in WSL, or pass
+`-PknurlKeystore` pointing at a copy of the original key. Before you search for a "lost" key,
+check both WSL and Windows, and Vaultwarden.
 
 The current Windows build machine uses JDK 17, Android API 36, and Build Tools 36.0.0.
 `app/build.gradle` pins Build Tools 36.0.0 so the build does not try to install the

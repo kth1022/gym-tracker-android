@@ -629,6 +629,29 @@ body.hasdock .toast{ bottom:calc(148px + env(safe-area-inset-bottom)); }
 .timerdock .timerbar{ position:static; left:auto; transform:none; width:100%; }
 .timerdock .timerbar.flash{ animation:timerflash .9s ease-out; }
 @keyframes timerflash{ 0%{ border-color:var(--amber); box-shadow:0 0 0 0 var(--amber-35),0 10px 22px rgba(0,0,0,.28); } 100%{ border-color:var(--teal); box-shadow:0 0 0 14px transparent,0 10px 22px rgba(0,0,0,.28); } }
+.circuitcard{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin:10px 0; }
+.circuithead{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.circuitname{ font:700 18px/1.1 Oswald,sans-serif; color:var(--text); }
+.circuitmeta{ color:var(--text-dim); font-size:12px; margin-top:5px; }
+.circuitlist{ margin:10px 0 12px; display:flex; flex-wrap:wrap; gap:6px; }
+.circuitexercise{ border:1px solid var(--border); border-radius:999px; padding:5px 9px; color:var(--text-dim); font-size:12px; }
+.circuitactions{ display:flex; flex-wrap:wrap; gap:7px; }
+.circuitactions button{ flex:1 1 120px; }
+.circuitday{ border-color:var(--amber-35); }
+.circuitoverlay{ position:fixed; inset:0; z-index:100; background:var(--bg); color:var(--text); display:flex; flex-direction:column; padding:clamp(14px,4vw,42px); overflow:auto; }
+.circuitoverlayhead{ display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+.circuitphase{ color:var(--teal); font:700 clamp(16px,3vw,28px)/1.1 Oswald,sans-serif; text-transform:uppercase; letter-spacing:.05em; }
+.circuitclock{ font:700 clamp(72px,18vw,180px)/.9 Oswald,sans-serif; color:var(--amber); text-align:center; font-variant-numeric:tabular-nums; margin:auto 0 20px; }
+.circuitprogress{ display:flex; justify-content:center; gap:clamp(7px,2vw,18px); margin:10px 0 24px; }
+.rounddot{ width:clamp(24px,5vw,44px); height:clamp(24px,5vw,44px); border-radius:50%; border:2px solid var(--amber); background:transparent; }
+.rounddot.done{ background:var(--teal); border-color:var(--teal); }
+.circuitoverlayactions{ display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
+.circuitoverlayactions button{ min-width:110px; padding:12px 16px; }
+.circuitmuted{ color:var(--text-dim); text-align:center; margin-top:10px; font-size:12px; }
+.circuitpicker{ display:grid; gap:8px; max-height:45vh; overflow:auto; border:1px solid var(--border); padding:10px; border-radius:var(--radius-sm); }
+.circuitpicker label{ display:flex; align-items:center; gap:9px; padding:7px 4px; }
+.circuitpicker input[type=checkbox]{ width:18px; height:18px; accent-color:var(--teal); }
+@media (orientation:landscape){ .circuitoverlay{ padding:12px 5vw; } .circuitclock{ margin:10px 0; } .circuitoverlayhead{ align-items:center; } }
 .elapsedcontrols{ display:flex; align-items:center; justify-content:space-between; gap:10px; border-top:1px solid var(--border); padding-top:10px; margin-top:10px; }
 .elapsedcontrols b{ font-family:'Oswald',sans-serif; font-size:18px; color:var(--teal); font-variant-numeric:tabular-nums; }
 
@@ -717,7 +740,7 @@ const PROFILES = {
 let DB = { main: {} };
 let STRETCH_DB = {};
 let CUSTOM_PLAN = { main: null };
-let APP_PREFS = { onboarded:false, theme:'strength', primaryUser:'', profiles:{}, friends:{}, tempGroupMembers:[], feedbackQueue:[], reactions:{}, handoffMode:false, customTheme:null, social:null };
+let APP_PREFS = { onboarded:false, theme:'strength', primaryUser:'', profiles:{}, friends:{}, tempGroupMembers:[], feedbackQueue:[], reactions:{}, handoffMode:false, customTheme:null, social:null, circuitTemplates:[], circuitExercises:[] };
 let saveTimer = null;
 let toastTimer = null;
 let workoutTimerTick = null;
@@ -727,6 +750,8 @@ let updateCheckTimer = null;
 let socialSyncTimer = null;
 let socialSyncRunning = false;
 let groupImportPromptOpen = false;
+let circuitTimerTick = null;
+let circuitAwayAt = null;
 
 const THEMES = {
   strength: { label:'Ember', amber:'#f2b84b', teal:'#49c2b4', bg:'#14161b', surface:'#1d2027', surface2:'#262a33' },
@@ -1059,6 +1084,8 @@ function ensurePrefsShape(){
   APP_PREFS.profiles = APP_PREFS.profiles || {};
   APP_PREFS.friends = APP_PREFS.friends || {};
   APP_PREFS.tempGroupMembers = APP_PREFS.tempGroupMembers || [];
+  APP_PREFS.circuitTemplates = Array.isArray(APP_PREFS.circuitTemplates) ? APP_PREFS.circuitTemplates : [];
+  APP_PREFS.circuitExercises = Array.isArray(APP_PREFS.circuitExercises) ? APP_PREFS.circuitExercises : [];
   APP_PREFS.profileDefs = APP_PREFS.profileDefs || {};
   APP_PREFS.feedbackQueue = APP_PREFS.feedbackQueue || [];
   if(!APP_PREFS.social || typeof APP_PREFS.social !== 'object') APP_PREFS.social = {};
@@ -2080,7 +2107,13 @@ function showFormDialog({title, message='', fields=[], submitText='Continue', ca
       if(field.type === 'textarea'){
         return `<label>${escapeHtml(field.label)}<textarea name="${escapeHtml(field.name)}" ${required}>${escapeHtml(value)}</textarea></label>`;
       }
-      return `<label>${escapeHtml(field.label)}<input name="${escapeHtml(field.name)}" type="${escapeHtml(field.type || 'text')}" value="${escapeHtml(value)}" ${required}></label>`;
+      const attrs = [
+        field.min != null ? `min="${escapeHtml(field.min)}"` : '',
+        field.max != null ? `max="${escapeHtml(field.max)}"` : '',
+        field.step != null ? `step="${escapeHtml(field.step)}"` : '',
+        field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : ''
+      ].filter(Boolean).join(' ');
+      return `<label>${escapeHtml(field.label)}<input name="${escapeHtml(field.name)}" type="${escapeHtml(field.type || 'text')}" value="${escapeHtml(value)}" ${required} ${attrs}></label>`;
     }).join('');
     backdrop.innerHTML = `
       <form class="modalbox">
@@ -2122,6 +2155,59 @@ function showConfirmDialog({title, message='', confirmText='Continue', cancelTex
     cancelText,
     allowCancel: true
   }).then(result => !!result);
+}
+
+function showCircuitEditorDialog({title, circuit = {}, available = [], defaultExercises = [], wizard = false}){
+  return new Promise(resolve => {
+    const prior = document.querySelector('.modalbackdrop');
+    if(prior) prior.remove();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modalbackdrop';
+    const selected = new Set(uniqueStrings(circuit.exercises || defaultExercises));
+    const options = uniqueStrings([...available, ...selected]).map(name => `
+      <label><input type="checkbox" name="circuitExercise" value="${escapeHtml(name)}" ${selected.has(name) ? 'checked' : ''}> <span>${escapeHtml(name)}</span></label>`).join('');
+    backdrop.innerHTML = `
+      <form class="modalbox">
+        <h2>${escapeHtml(title)}</h2>
+        <div class="modalfields">
+          <label>Circuit name<input name="name" value="${escapeHtml(circuit.name || '')}" required></label>
+          <label>Rounds<input name="rounds" type="number" min="1" max="99" step="1" value="${escapeHtml(circuit.rounds || 3)}" required></label>
+          <label>Exercise time (seconds)<input name="workSeconds" type="number" min="5" max="3600" step="5" value="${escapeHtml(circuit.workSeconds || 45)}" required></label>
+          <label>Rest between exercises (seconds)<input name="exerciseRestSeconds" type="number" min="0" max="3600" step="5" value="${escapeHtml(circuit.exerciseRestSeconds == null ? 15 : circuit.exerciseRestSeconds)}" required></label>
+          <label>Rest between rounds (seconds)<input name="roundRestSeconds" type="number" min="0" max="3600" step="5" value="${escapeHtml(circuit.roundRestSeconds == null ? 60 : circuit.roundRestSeconds)}" required></label>
+        </div>
+        <div class="modaltext">Choose exercises. The timer uses their count and does not display exercise names during the workout.</div>
+        <div class="circuitpicker">${options || '<div class="muted">No saved exercises yet. Add names below.</div>'}</div>
+        <label>Additional exercise names<textarea name="manualExercises" placeholder="One exercise per line"></textarea></label>
+        <div class="modalactions">
+          <button type="button" class="ghost" data-modal-cancel>Cancel</button>
+          ${wizard ? '<button type="submit" name="wizardAction" value="next">Next</button><button type="submit" class="primary" name="wizardAction" value="complete">Complete Plan</button>' : '<button type="submit" class="primary" name="wizardAction" value="save">Save</button>'}
+        </div>
+      </form>`;
+    const close = result => { backdrop.remove(); resolve(result); };
+    backdrop.querySelector('form').addEventListener('submit', e => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const names = Array.from(form.querySelectorAll('input[name="circuitExercise"]:checked')).map(input => input.value);
+      const manual = String(form.querySelector('[name="manualExercises"]')?.value || '').split(/[\n,]+/);
+      const exercises = uniqueStrings([...names, ...manual]);
+      if(!exercises.length){ showToast('Choose or enter at least one exercise.'); return; }
+      const data = {
+        id: circuit.id || `circuit-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+        name: String(form.querySelector('[name="name"]').value || '').trim(),
+        rounds: Math.max(1, parseInt(form.querySelector('[name="rounds"]').value || '3', 10)),
+        workSeconds: Math.max(5, parseInt(form.querySelector('[name="workSeconds"]').value || '45', 10)),
+        exerciseRestSeconds: Math.max(0, parseInt(form.querySelector('[name="exerciseRestSeconds"]').value || '15', 10)),
+        roundRestSeconds: Math.max(0, parseInt(form.querySelector('[name="roundRestSeconds"]').value || '60', 10)),
+        exercises
+      };
+      if(!data.name){ showToast('Enter a circuit name.'); return; }
+      close({action: e.submitter?.value || 'save', circuit: data});
+    });
+    backdrop.querySelector('[data-modal-cancel]').addEventListener('click', () => close(null));
+    document.body.appendChild(backdrop);
+    backdrop.querySelector('input[name="name"]').focus();
+  });
 }
 
 function showContentDialog({title, html='', submitText='Close'}){
@@ -2493,6 +2579,8 @@ function getSessionTemplate(profileId, iso){
       warmup: tpl.warmup || null,
       cooldown: tpl.cooldown || null,
       kind: tpl.kind || 'imported',
+      mode: tpl.mode || 'standard',
+      circuits: Array.isArray(tpl.circuits) ? JSON.parse(JSON.stringify(tpl.circuits)) : [],
       sourceTitle: tpl.sourceTitle || '',
       rest: !!tpl.rest,
       stretchOnly: !!tpl.stretchOnly,
@@ -2528,6 +2616,367 @@ function ensureEditablePlan(profileId){
   return plan;
 }
 
+function circuitAvailableExercises(){
+  const names = [...(APP_PREFS.circuitExercises || [])];
+  Object.values(CUSTOM_PLAN || {}).forEach(plan => Object.values((plan && plan.sessions) || {}).forEach(tpl => {
+    (tpl.exercises || []).forEach(ex => names.push(typeof ex === 'string' ? ex : (ex.n || ex.name || '')));
+    (tpl.circuits || []).forEach(circuit => (circuit.exercises || []).forEach(name => names.push(name)));
+  }));
+  (APP_PREFS.circuitTemplates || []).forEach(circuit => (circuit.exercises || []).forEach(name => names.push(name)));
+  return uniqueStrings(names).sort((a,b) => a.localeCompare(b));
+}
+
+function rememberCircuitTemplate(circuit){
+  ensurePrefsShape();
+  const copy = JSON.parse(JSON.stringify(circuit));
+  copy.id = copy.id || `circuit-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+  APP_PREFS.circuitTemplates = (APP_PREFS.circuitTemplates || []).filter(item => item.id !== copy.id);
+  APP_PREFS.circuitTemplates.push(copy);
+  APP_PREFS.circuitExercises = uniqueStrings([...(APP_PREFS.circuitExercises || []), ...(copy.exercises || [])]);
+  savePrefs();
+  return copy;
+}
+
+function circuitRoundSeconds(circuit){
+  const count = Math.max(1, (circuit.exercises || []).length);
+  return count * Number(circuit.workSeconds || 0) + Math.max(0, count - 1) * Number(circuit.exerciseRestSeconds || 0);
+}
+
+function circuitTotalSeconds(circuit){
+  const rounds = Math.max(1, Number(circuit.rounds || 1));
+  return rounds * circuitRoundSeconds(circuit) + Math.max(0, rounds - 1) * Number(circuit.roundRestSeconds || 0);
+}
+
+function circuitPlanLabel(tpl){ return tpl && tpl.label ? tpl.label : `${weekdayName(state.date)} Circuit Workout`; }
+
+async function buildCircuitDayWizard(baseTemplate = null){
+  const source = baseTemplate && !baseTemplate.rest ? baseTemplate : null;
+  let label = source ? (source.label || '') : '';
+  if(!label){
+    const labelResult = await showFormDialog({
+      title:'Circuit Workout',
+      message:'Create a circuit workout for this day.',
+      fields:[{name:'label', label:'Workout name', type:'text', value:`${weekdayName(state.date)} Circuit Workout`, required:true}],
+      submitText:'Continue', cancelText:'Cancel'
+    });
+    if(!labelResult || !labelResult.label) return;
+    label = labelResult.label.trim();
+  }
+  let count = source ? 1 : 0;
+  if(!source){
+    const countResult = await showFormDialog({
+      title:'Circuit Workout',
+      message:'How many circuits should this day contain?',
+      fields:[{name:'count', label:'Number of circuits', type:'number', value:'1', min:1, max:20, step:1, required:true}],
+      submitText:'Continue', cancelText:'Cancel'
+    });
+    if(!countResult) return;
+    count = Math.max(1, Math.min(20, parseInt(countResult.count || '1', 10)));
+  }
+  const circuits = [];
+  for(let index = 0; index < count; index++){
+    const previous = source && index === 0 ? {
+      name: 'Circuit 1', rounds: 3, workSeconds:45, exerciseRestSeconds:15, roundRestSeconds:60,
+      exercises:(source.exercises || []).map(ex => ex.n || ex.name || '').filter(Boolean)
+    } : {name:`Circuit ${index + 1}`, rounds:3, workSeconds:45, exerciseRestSeconds:15, roundRestSeconds:60, exercises:[]};
+    const result = await showCircuitEditorDialog({
+      title:`Circuit ${index + 1} of ${count}`,
+      circuit: previous,
+      available: circuitAvailableExercises(),
+      defaultExercises: previous.exercises,
+      wizard:true
+    });
+    if(!result) return;
+    circuits.push(rememberCircuitTemplate(result.circuit));
+    if(result.action === 'complete') break;
+  }
+  if(!circuits.length) return;
+  const plan = ensureEditablePlan(state.profile);
+  const existing = getSessionTemplate(state.profile, state.date);
+  const next = {
+    day: weekdayName(state.date), label, kind:'circuit', mode:'circuit', circuits,
+    exercises: [], warmup: existing && existing.warmup || '', cooldown: existing && existing.cooldown || '',
+    sourceTitle:'Circuit workout created in app'
+  };
+  plan.sessions[state.date] = next;
+  if(!plan.days.includes(weekdayName(state.date))) plan.days.push(weekdayName(state.date));
+  if(state.date < plan.dateMin) plan.dateMin = state.date;
+  if(state.date > plan.dateMax) plan.dateMax = state.date;
+  applyCustomPlan(state.profile, plan);
+  const sess = getSession(state.date, state.client);
+  sess.status = 'Scheduled';
+  sess.circuitCompleted = [];
+  sess.circuitDayStartedAt = null;
+  sess.circuitDayPausedMs = 0;
+  sess.circuitDayPauseStartedAt = null;
+  sess.circuitDayFinishedAt = null;
+  sess.circuitProgress = null;
+  scheduleSave();
+  render();
+  showToast('Circuit plan saved.');
+}
+
+async function editCircuitForCurrentDay(index){
+  const tpl = getSessionTemplate(state.profile, state.date);
+  const circuit = tpl && tpl.circuits && tpl.circuits[index];
+  if(!circuit) return;
+  const result = await showCircuitEditorDialog({title:`Edit ${circuit.name}`, circuit, available:circuitAvailableExercises()});
+  if(!result) return;
+  const plan = ensureEditablePlan(state.profile);
+  plan.sessions[state.date].circuits[index] = rememberCircuitTemplate(result.circuit);
+  applyCustomPlan(state.profile, plan);
+  scheduleSave(); render(); showToast('Circuit updated.');
+}
+
+async function addCircuitToCurrentDay(){
+  const tpl = getSessionTemplate(state.profile, state.date);
+  if(!tpl || tpl.mode !== 'circuit') return;
+  const index = (tpl.circuits || []).length;
+  const result = await showCircuitEditorDialog({title:`Add Circuit ${index + 1}`, circuit:{name:`Circuit ${index + 1}`,rounds:3,workSeconds:45,exerciseRestSeconds:15,roundRestSeconds:60}, available:circuitAvailableExercises()});
+  if(!result) return;
+  const plan = ensureEditablePlan(state.profile);
+  plan.sessions[state.date].circuits.push(rememberCircuitTemplate(result.circuit));
+  applyCustomPlan(state.profile, plan); scheduleSave(); render();
+}
+
+async function deleteCircuitFromCurrentDay(index){
+  const tpl = getSessionTemplate(state.profile, state.date);
+  if(!tpl || !tpl.circuits[index]) return;
+  const ok = await showConfirmDialog({title:'Delete Circuit', message:`Delete ${tpl.circuits[index].name}? Completed workout history will remain unchanged.`, confirmText:'Delete'});
+  if(!ok) return;
+  const plan = ensureEditablePlan(state.profile);
+  plan.sessions[state.date].circuits.splice(index, 1);
+  if(!plan.sessions[state.date].circuits.length) delete plan.sessions[state.date];
+  applyCustomPlan(state.profile, plan); scheduleSave(); render();
+}
+
+async function loadSavedCircuitToCurrentDay(){
+  ensurePrefsShape();
+  const saved = APP_PREFS.circuitTemplates || [];
+  if(!saved.length){ showToast('No saved circuits yet.'); return; }
+  const result = await showFormDialog({title:'Load Saved Circuit', fields:[{name:'id', label:'Circuit', type:'select', value:saved[0].id, options:saved.map(c => ({value:c.id,label:`${c.name} (${c.exercises.length} exercises)`}))}], submitText:'Load', cancelText:'Cancel'});
+  if(!result) return;
+  const circuit = saved.find(c => c.id === result.id);
+  if(!circuit) return;
+  const plan = ensureEditablePlan(state.profile);
+  const existing = getSessionTemplate(state.profile, state.date);
+  if(existing && !existing.rest && existing.mode !== 'circuit' && (existing.exercises || []).length){
+    const ok = await showConfirmDialog({title:'Replace Workout', message:'Replace this day with the saved circuit? Existing workout history remains unchanged.', confirmText:'Replace'});
+    if(!ok) return;
+  }
+  plan.sessions[state.date] = {day:weekdayName(state.date), label:circuit.name, kind:'circuit', mode:'circuit', circuits:[JSON.parse(JSON.stringify(circuit))], exercises:[], sourceTitle:'Saved circuit copy'};
+  applyCustomPlan(state.profile, plan); scheduleSave(); render(); showToast('Saved circuit loaded as a new copy.');
+}
+
+async function deleteSavedCircuit(id){
+  const circuit = (APP_PREFS.circuitTemplates || []).find(item => item.id === id);
+  if(!circuit) return;
+  const ok = await showConfirmDialog({title:'Delete Saved Circuit', message:`Delete the saved ${circuit.name} template? Existing workout days are not changed.`, confirmText:'Delete'});
+  if(!ok) return;
+  APP_PREFS.circuitTemplates = APP_PREFS.circuitTemplates.filter(item => item.id !== id);
+  savePrefs(); render(); showToast('Saved circuit deleted.');
+}
+
+function circuitDayElapsed(sess){
+  if(!sess || !sess.circuitDayStartedAt) return 0;
+  const end = sess.circuitDayFinishedAt || Date.now();
+  let paused = Number(sess.circuitDayPausedMs || 0);
+  if(sess.circuitDayPauseStartedAt) paused += Math.max(0, end - Number(sess.circuitDayPauseStartedAt));
+  return Math.max(0, Math.floor((end - Number(sess.circuitDayStartedAt) - paused) / 1000));
+}
+
+function circuitPhaseElapsed(timer){
+  if(!timer) return 0;
+  const end = timer.pausedAt || Date.now();
+  return Math.max(0, Number(timer.phaseElapsedBase || 0) + Math.floor((end - Number(timer.phaseStartedAt || end)) / 1000));
+}
+
+function circuitBeep(){
+  try{
+    if(!window.__knurlAudio) window.__knurlAudio = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = window.__knurlAudio;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 720;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.32);
+    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.34);
+  } catch(e){}
+  try { if(navigator.vibrate) navigator.vibrate([120,80,120]); } catch(e){}
+}
+
+function persistCircuitProgress(timer){
+  if(!timer) return;
+  const sess = getSession(timer.date || state.date, timer.client || state.client);
+  sess.circuitProgress = {
+    circuitIndex: timer.circuitIndex,
+    roundIndex: timer.roundIndex,
+    exerciseIndex: timer.exerciseIndex,
+    phase: timer.phase,
+    phaseElapsedBase: circuitPhaseElapsed(timer),
+    muted: !!timer.muted
+  };
+  scheduleSave();
+}
+
+function stopCircuitTimerTick(){
+  if(circuitTimerTick){ clearInterval(circuitTimerTick); circuitTimerTick = null; }
+}
+
+function circuitTimerResume(timer){
+  if(!timer) return;
+  timer.phaseElapsedBase = circuitPhaseElapsed(timer);
+  timer.phaseStartedAt = Date.now();
+  timer.pausedAt = null;
+  const sess = getSession(timer.date || state.date, timer.client || state.client);
+  if(sess.circuitDayPauseStartedAt){
+    sess.circuitDayPausedMs = Number(sess.circuitDayPausedMs || 0) + Math.max(0, Date.now() - Number(sess.circuitDayPauseStartedAt));
+    sess.circuitDayPauseStartedAt = null;
+  }
+  persistCircuitProgress(timer);
+  stopCircuitTimerTick();
+  circuitTimerTick = setInterval(updateCircuitTimerDom, 250);
+}
+
+function pauseCircuitTimer(auto = false){
+  const timer = state.circuitTimer;
+  if(!timer || timer.pausedAt) return;
+  timer.pausedAt = Date.now();
+  const sess = getSession(timer.date || state.date, timer.client || state.client);
+  sess.circuitDayPauseStartedAt = timer.pausedAt;
+  persistCircuitProgress(timer);
+  stopCircuitTimerTick();
+  if(auto) showToast('Circuit paused while away.');
+  render();
+}
+
+function startCircuitTimer(index){
+  const tpl = getSessionTemplate(state.profile, state.date);
+  const circuit = tpl && tpl.circuits && tpl.circuits[index];
+  if(!circuit) return;
+  const sess = getSession(state.date, state.client);
+  if((sess.circuitCompleted || [])[index]){ showToast('This circuit is already complete.'); return; }
+  if(!sess.circuitDayStartedAt) sess.circuitDayStartedAt = Date.now();
+  if(sess.circuitDayPauseStartedAt){
+    sess.circuitDayPausedMs = Number(sess.circuitDayPausedMs || 0) + Math.max(0, Date.now() - Number(sess.circuitDayPauseStartedAt));
+    sess.circuitDayPauseStartedAt = null;
+  }
+  const saved = sess.circuitProgress && Number(sess.circuitProgress.circuitIndex) === index ? sess.circuitProgress : null;
+  state.circuitTimer = {
+    profile: state.profile, client: state.client, date: state.date, circuitIndex:index,
+    roundIndex: saved ? Number(saved.roundIndex || 0) : 0,
+    exerciseIndex: saved ? Number(saved.exerciseIndex || 0) : 0,
+    phase: saved ? saved.phase : 'work',
+    phaseElapsedBase: saved ? Number(saved.phaseElapsedBase || 0) : 0,
+    phaseStartedAt: Date.now(), pausedAt: null, muted: saved ? !!saved.muted : false,
+    phaseDuration: 0
+  };
+  const timer = state.circuitTimer;
+  timer.phaseDuration = timer.phase === 'work' ? Number(circuit.workSeconds || 45) : timer.phase === 'exerciseRest' ? Number(circuit.exerciseRestSeconds || 15) : Number(circuit.roundRestSeconds || 60);
+  stopCircuitTimerTick();
+  circuitTimerTick = setInterval(updateCircuitTimerDom, 250);
+  if(window.AndroidBridge && typeof window.AndroidBridge.setCircuitTimerMode === 'function') window.AndroidBridge.setCircuitTimerMode(true);
+  if(!timer.muted) circuitBeep();
+  persistCircuitProgress(timer);
+  render();
+}
+
+function completeCircuitTimer(){
+  const timer = state.circuitTimer;
+  if(!timer) return;
+  const sess = getSession(timer.date || state.date, timer.client || state.client);
+  const tpl = getSessionTemplate(timer.profile || state.profile, timer.date || state.date);
+  sess.circuitCompleted = Array.isArray(sess.circuitCompleted) ? sess.circuitCompleted : [];
+  sess.circuitCompleted[timer.circuitIndex] = true;
+  delete sess.circuitProgress;
+  const allDone = tpl && (tpl.circuits || []).length && tpl.circuits.every((circuit, index) => sess.circuitCompleted[index]);
+  if(allDone){
+    sess.status = 'Complete';
+    sess.circuitDayFinishedAt = Date.now();
+    sess.circuitDayPauseStartedAt = null;
+  }
+  state.circuitTimer = null;
+  stopCircuitTimerTick();
+  if(window.AndroidBridge && typeof window.AndroidBridge.setCircuitTimerMode === 'function') window.AndroidBridge.setCircuitTimerMode(false);
+  if(!timer.muted) circuitBeep();
+  scheduleSave(); render();
+  showToast(allDone ? 'Circuit workout complete.' : 'Circuit complete. Start the next circuit when ready.');
+}
+
+function advanceCircuitTimer(){
+  const timer = state.circuitTimer;
+  if(!timer || timer.pausedAt) return;
+  const tpl = getSessionTemplate(timer.profile || state.profile, timer.date || state.date);
+  const circuit = tpl && tpl.circuits && tpl.circuits[timer.circuitIndex];
+  if(!circuit) return;
+  const count = Math.max(1, (circuit.exercises || []).length);
+  if(timer.phase === 'work'){
+    if(timer.exerciseIndex < count - 1){ timer.phase = 'exerciseRest'; timer.phaseDuration = Number(circuit.exerciseRestSeconds || 15); }
+    else if(timer.roundIndex < Number(circuit.rounds || 1) - 1){ timer.phase = 'roundRest'; timer.phaseDuration = Number(circuit.roundRestSeconds || 60); }
+    else { completeCircuitTimer(); return; }
+  } else if(timer.phase === 'exerciseRest'){
+    timer.exerciseIndex += 1; timer.phase = 'work'; timer.phaseDuration = Number(circuit.workSeconds || 45);
+  } else {
+    timer.roundIndex += 1; timer.exerciseIndex = 0; timer.phase = 'work'; timer.phaseDuration = Number(circuit.workSeconds || 45);
+  }
+  timer.phaseElapsedBase = 0; timer.phaseStartedAt = Date.now();
+  if(!timer.muted) circuitBeep();
+  persistCircuitProgress(timer); render();
+}
+
+function updateCircuitTimerDom(){
+  const timer = state.circuitTimer;
+  if(!timer){ stopCircuitTimerTick(); return; }
+  const elapsed = circuitPhaseElapsed(timer);
+  if(elapsed >= timer.phaseDuration){ advanceCircuitTimer(); return; }
+  const clock = document.querySelector('[data-circuit-clock]');
+  if(clock) clock.textContent = formatTimer(Math.max(0, timer.phaseDuration - elapsed));
+  const sess = getSession(timer.date || state.date, timer.client || state.client);
+  document.querySelectorAll('[data-circuit-day-elapsed]').forEach(el => el.textContent = formatTimer(circuitDayElapsed(sess)));
+}
+
+function stopCircuitTimer(){
+  const timer = state.circuitTimer;
+  if(!timer) return;
+  pauseCircuitTimer(false);
+  state.circuitTimer = null;
+  stopCircuitTimerTick();
+  if(window.AndroidBridge && typeof window.AndroidBridge.setCircuitTimerMode === 'function') window.AndroidBridge.setCircuitTimerMode(false);
+  render();
+}
+
+function renderCircuitOverlay(){
+  const timer = state.circuitTimer;
+  if(!timer) return '';
+  const tpl = getSessionTemplate(timer.profile || state.profile, timer.date || state.date);
+  const circuit = tpl && tpl.circuits && tpl.circuits[timer.circuitIndex];
+  if(!circuit) return '';
+  const remaining = Math.max(0, timer.phaseDuration - circuitPhaseElapsed(timer));
+  const dots = Array.from({length:Number(circuit.rounds || 1)}, (_, index) => `<span class="rounddot ${index < timer.roundIndex ? 'done' : ''}"></span>`).join('');
+  const phase = timer.phase === 'work' ? 'Work' : timer.phase === 'exerciseRest' ? 'Rest' : 'Round Rest';
+  return `<div class="circuitoverlay"><div class="circuitoverlayhead"><div><div class="circuitphase">${escapeHtml(phase)}</div><div class="circuitmeta">${escapeHtml(circuit.name)} &middot; Round ${timer.roundIndex + 1} of ${circuit.rounds}</div></div><button data-action="togglecircuitmute">${timer.muted ? 'Unmute' : 'Mute'}</button></div><div class="circuitclock" data-circuit-clock>${formatTimer(remaining)}</div><div class="circuitprogress">${dots}</div><div class="circuitoverlayactions"><button data-action="${timer.pausedAt ? 'resumecircuit' : 'pausecircuit'}" class="primary">${timer.pausedAt ? 'Resume' : 'Pause'}</button><button data-action="stopcircuit">Stop Circuit</button></div><div class="circuitmuted">Total workout elapsed: <span data-circuit-day-elapsed>${formatTimer(circuitDayElapsed(getSession(timer.date || state.date, timer.client || state.client)))}</span></div></div>`;
+}
+
+window.onAppPause = function(){ circuitAwayAt = Date.now(); };
+window.onAppResume = function(){
+  if(!circuitAwayAt) return;
+  const away = Date.now() - circuitAwayAt;
+  if(away >= 5 * 60 * 1000){
+    if(state.circuitTimer && !state.circuitTimer.pausedAt){
+      state.circuitTimer.pausedAt = circuitAwayAt + 5 * 60 * 1000;
+      const sess = getSession(state.circuitTimer.date || state.date, state.circuitTimer.client || state.client);
+      sess.circuitDayPauseStartedAt = state.circuitTimer.pausedAt;
+      persistCircuitProgress(state.circuitTimer); stopCircuitTimerTick();
+    } else {
+      const sess = getSession(state.date, state.client);
+      if(sess.circuitDayStartedAt && !sess.circuitDayFinishedAt && !sess.circuitDayPauseStartedAt) sess.circuitDayPauseStartedAt = circuitAwayAt + 5 * 60 * 1000;
+    }
+    showToast('Circuit paused while away.');
+  } else if(state.circuitTimer) updateCircuitTimerDom();
+  circuitAwayAt = null; render();
+};
+
 async function addExerciseToCurrentDay(){
   const tpl = getSessionTemplate(state.profile, state.date);
   if(!tpl){
@@ -2557,7 +3006,7 @@ async function addExerciseToCurrentDay(){
   showToast('Exercise added.');
 }
 
-async function createWorkoutForCurrentDay(){
+async function createStandardWorkoutForCurrentDay(){
   const result = await showFormDialog({
     title: 'Create Workout',
     fields: [
@@ -2589,6 +3038,35 @@ async function createWorkoutForCurrentDay(){
   scheduleSave();
   render();
   showToast('Blank workout created. Add exercises to build it.');
+}
+
+async function createWorkoutForCurrentDay(){
+  const result = await showFormDialog({
+    title:'Create Workout',
+    message:'Choose the type of workout for this day.',
+    fields:[{name:'type', label:'Workout type', type:'select', value:'standard', options:[
+      {value:'standard', label:'Standard workout'},
+      {value:'circuit', label:'Circuit workout'}
+    ]}],
+    submitText:'Continue', cancelText:'Cancel'
+  });
+  if(!result) return;
+  if(result.type === 'circuit'){
+    await buildCircuitDayWizard(getSessionTemplate(state.profile, state.date));
+  } else {
+    await createStandardWorkoutForCurrentDay();
+  }
+}
+
+async function convertCurrentDayToCircuit(){
+  const tpl = getSessionTemplate(state.profile, state.date);
+  if(!tpl || tpl.rest || tpl.stretchOnly){
+    await buildCircuitDayWizard(tpl);
+    return;
+  }
+  const ok = await showConfirmDialog({title:'Convert To Circuit Day', message:'Use the current exercises as one circuit? Weight and rep targets will be removed from this day. Existing workout history remains unchanged.', confirmText:'Use Current Exercises'});
+  if(ok) await buildCircuitDayWizard(tpl);
+  else await buildCircuitDayWizard(null);
 }
 
 function markRestDayCurrent(checked){
@@ -2631,6 +3109,12 @@ function clearStrengthDataForDate(profileId, iso){
     sess.finishedAt = null;
     sess.pausedAt = null;
     sess.pausedMs = 0;
+    sess.circuitDayStartedAt = null;
+    sess.circuitDayPausedMs = 0;
+    sess.circuitDayPauseStartedAt = null;
+    sess.circuitDayFinishedAt = null;
+    sess.circuitCompleted = [];
+    sess.circuitProgress = null;
   });
 }
 
@@ -3363,7 +3847,7 @@ function getDay(iso){
   return db[iso];
 }
 function emptySession(){
-  return { bodyWeight:'', sleep:'', warmup:'', cooldown:'', status:'Scheduled', notes:'', exerciseNotes:{}, sets:{} };
+  return { bodyWeight:'', sleep:'', warmup:'', cooldown:'', status:'Scheduled', notes:'', exerciseNotes:{}, sets:{}, circuitDayStartedAt:null, circuitDayPausedMs:0, circuitDayPauseStartedAt:null, circuitDayFinishedAt:null, circuitCompleted:[] };
 }
 function getSession(iso, client){
   const day = getDay(iso);
@@ -3692,6 +4176,7 @@ function stopWorkoutTimer(record = false){
     scheduleSave();
   }
   state.timer = null;
+  state.circuitTimer = null;
   stopWorkoutTimerTick();
   render();
 }
@@ -4290,15 +4775,48 @@ function renderStretchCard(iso, client, routine = getStretchRoutineForDay(state.
   </div>`;
 }
 
+function renderCircuitDay(iso, client, tpl){
+  const sess = getSession(iso, client);
+  const completed = Array.isArray(sess.circuitCompleted) ? sess.circuitCompleted : [];
+  const allDone = (tpl.circuits || []).length > 0 && tpl.circuits.every((circuit, index) => completed[index]);
+  if(allDone && sess.status !== 'Complete'){
+    sess.status = 'Complete';
+    sess.circuitDayFinishedAt = sess.circuitDayFinishedAt || Date.now();
+    scheduleSave();
+  }
+  const cards = (tpl.circuits || []).map((circuit, index) => {
+    const seconds = circuitTotalSeconds(circuit);
+    return `<div class="circuitcard">
+      <div class="circuithead"><div><div class="circuitname">${escapeHtml(circuit.name)}</div><div class="circuitmeta">${circuit.rounds} rounds &middot; ${formatTimer(circuit.workSeconds)} work &middot; ${formatTimer(circuit.exerciseRestSeconds)} exercise rest &middot; ${formatTimer(circuit.roundRestSeconds)} round rest &middot; about ${formatTimer(seconds)}</div></div><div class="statuschip ${completed[index] ? 'complete' : ''}">${completed[index] ? 'Complete' : 'Ready'}</div></div>
+      <div class="circuitlist">${(circuit.exercises || []).map(name => `<span class="circuitexercise">${escapeHtml(name)}</span>`).join('')}</div>
+      <div class="circuitactions">
+        <button class="primary" data-action="startcircuit" data-index="${index}" ${completed[index] ? 'disabled' : ''}>${completed[index] ? 'Circuit Complete' : 'Start Circuit'}</button>
+        <button data-action="editcircuit" data-index="${index}">Edit</button>
+        <button class="dangerbtn" data-action="deletecircuit" data-index="${index}">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="daybanner circuitday"><div class="focuslabel">${escapeHtml(tpl.label || 'Circuit Workout')}</div><div class="weekcue">Circuit workout &middot; Total elapsed <b data-circuit-day-elapsed>${formatTimer(circuitDayElapsed(sess))}</b></div><div class="statuschip ${allDone ? 'complete' : 'modified'}">${allDone ? 'Complete' : 'Circuit Day'}</div></div>
+    ${renderSessionHeader(iso, client, false)}
+    <div>${cards || '<div class="muted">No circuits configured.</div>'}</div>
+    <button class="addexercise" data-action="addcircuit">+ Add Circuit</button>
+    ${disclose('daytools', 'Day tools', 'Plan and reschedule', renderPlanDayTools(tpl) + `<div class="tinyactions"><button data-action="loadsavedcircuit">Load Saved Circuit</button></div>`)}
+    ${tpl.warmup ? `<div class="wublock">Warm-up: ${escapeHtml(tpl.warmup)}</div>` : ''}
+    ${tpl.cooldown ? `<div class="cdblock">Cool-down: ${escapeHtml(tpl.cooldown)}</div>` : ''}`;
+}
+
 function renderPlanDayTools(tpl){
   const isRest = !!(tpl && tpl.rest);
   const isWorkout = !!(tpl && !tpl.rest && !tpl.stretchOnly && (tpl.exercises || []).length);
+  const isCircuit = !!(tpl && tpl.mode === 'circuit');
   return `
   <div class="panel">
     <div class="paneltitle">Plan day</div>
     <div class="tinyactions">
       <button data-action="clearrestday">${isWorkout ? 'Clear to Rest Day' : 'Set Rest Day'}</button>
       <button data-action="loadplanday">Load Plan Day</button>
+      ${isWorkout && !isCircuit ? '<button data-action="convertcircuit">Convert To Circuit Day</button>' : ''}
+      ${(isRest || !tpl || (!isWorkout && !isCircuit)) ? '<button data-action="loadsavedcircuit">Load Saved Circuit</button>' : ''}
     </div>
     <div class="muted">${isRest && tpl.replacedTemplate ? 'The replaced workout is saved and can be loaded onto another day.' : 'Move planned workouts without losing the original plan day.'}</div>
   </div>`;
@@ -4370,6 +4888,9 @@ function renderLogView(){
     <button class="addexercise" data-action="addtoplan">Add to plan</button>`;
     html += renderPlanDayTools(tpl);
     html += renderRestDayMetrics(iso, client);
+  }
+  else if(tpl && tpl.mode === 'circuit'){
+    html += renderCircuitDay(iso, client, tpl);
   }
   else if(tpl){
     const sess = getSession(iso, client);
@@ -4656,6 +5177,11 @@ function renderTrendsView(){
       ${prs.length ? `<table class="trendtable"><thead><tr><th>Lift</th><th>Weight</th><th>Date</th></tr></thead><tbody>${prs.slice(0, 12).map(p => `<tr><td>${escapeHtml(p.name)}</td><td>${p.value}</td><td>${p.date.slice(5)}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No records set in this range.</div>`}
     </div>`;
 }
+function renderSavedCircuitTools(){
+  ensurePrefsShape();
+  const saved = APP_PREFS.circuitTemplates || [];
+  return `<div class="panel"><div class="paneltitle">Saved circuits</div>${saved.length ? saved.map(circuit => `<div class="krow"><span class="kgrow"><b>${escapeHtml(circuit.name)}</b><span>${circuit.exercises.length} exercises &middot; ${circuit.rounds} rounds &middot; ${formatTimer(circuit.workSeconds)} work</span></span><button class="dangerbtn" data-action="deletesavedcircuit" data-id="${escapeHtml(circuit.id)}">Delete</button></div>`).join('') : '<div class="muted">Circuits you create or import will appear here for reuse.</div>'}</div>`;
+}
 function renderPlanView(){
   const profile = currentProfile();
   const plan = CUSTOM_PLAN[state.profile];
@@ -4733,8 +5259,14 @@ function renderPlanView(){
         <span class="kgrow"><b>Repeat next month</b><span>Copies the current routine forward</span></span>
         <span class="kchev">\u203a</span>
       </button>
+      <button class="krow" data-action="exportcircuitplan">
+        <span class="kgrow"><b>Export Circuit Plan</b><span>Save circuit days and reusable circuit templates</span></span>
+        <span class="kchev">\u203a</span>
+      </button>
       ${krow('plan.drive', 'Google Drive', GOOGLE_CLOUD_READY ? 'Configured' : 'Not connected', '', renderGoogleDrivePanel())}
     </div>
+
+    ${renderSavedCircuitTools()}
 
     <div class="knearby">
       <div class="kicon">\u21c4</div>
@@ -4812,6 +5344,8 @@ const HELP_TOPICS = [
         <div class="helpitem"><b>Restore recovery snapshot</b><span>Choose a private GymTrackerRecoveryV1 JSON snapshot to restore the plan, workout logs, group members, rest-day data, and preferences together. This replaces the current local data.</span></div>
         <div class="helpitem"><b>Export workout data</b><span>Choose a date range and export completed logs for review, progress tracking, or plan adjustments.</span></div>
         <div class="helpitem"><b>Export plan</b><span>Export the planned routine for a date range so another user can import the same workout plan.</span></div>
+        <div class="helpitem"><b>Circuit workouts</b><span>Use Day Tools to convert a workout day to circuit training, or choose Circuit when creating a workout. A day can contain multiple named circuits. Each circuit has rounds, exercise time, exercise rest, and round rest. Start each circuit when you are ready; the landscape timer advances automatically and shows round progress without displaying exercise names.</span></div>
+        <div class="helpitem"><b>Saved circuits</b><span>Circuits are saved as reusable templates in Plan tools. Loading one creates a new copy, so editing a day never changes completed history or the saved template. Circuit plans use the GymTrackerCircuitPlanV1 workbook and include an Exercises sheet for the available exercise picker.</span></div>
         <div class="helpitem"><b>Plan templates</b><span>Export a blank workbook when building a new plan from scratch, or export the sample workbook to see a complete import-ready example.</span></div>
         <div class="helpitem"><b>Sharing</b><span>Use Android share when sending a file through another app, Nearby Send and Receive when both users are present, or the Android file receiver when someone opens a shared Knurl workbook on the device.</span></div>
         <div class="helpitem"><b>Repeat next month</b><span>Copy the current routine into the following month without copying completed workout logs.</span></div>
@@ -5925,6 +6459,7 @@ function render(){
     <div class="bottomnav">
       ${TAB_DEFS.map(tab => `<button class="navtab ${state.tab===tab.id?'active':''}" data-action="tab" data-tab="${tab.id}">${tabIcon(tab.shape)}<span>${tab.label}</span></button>`).join('')}
     </div>
+    ${renderCircuitOverlay()}
     ${renderTimerDock()}
   `;
   const shell = document.querySelector('.app-shell');
@@ -6273,6 +6808,37 @@ async function handleClick(e){
   else if(action === 'createworkout'){
     createWorkoutForCurrentDay();
   }
+  else if(action === 'convertcircuit'){
+    convertCurrentDayToCircuit();
+  }
+  else if(action === 'addcircuit'){
+    addCircuitToCurrentDay();
+  }
+  else if(action === 'editcircuit'){
+    editCircuitForCurrentDay(parseInt(btn.dataset.index || '0', 10));
+  }
+  else if(action === 'deletecircuit'){
+    deleteCircuitFromCurrentDay(parseInt(btn.dataset.index || '0', 10));
+  }
+  else if(action === 'loadsavedcircuit'){
+    loadSavedCircuitToCurrentDay();
+  }
+  else if(action === 'startcircuit'){
+    startCircuitTimer(parseInt(btn.dataset.index || '0', 10));
+  }
+  else if(action === 'pausecircuit'){
+    pauseCircuitTimer(false);
+  }
+  else if(action === 'resumecircuit'){
+    if(state.circuitTimer) circuitTimerResume(state.circuitTimer);
+    render();
+  }
+  else if(action === 'stopcircuit'){
+    stopCircuitTimer();
+  }
+  else if(action === 'togglecircuitmute'){
+    if(state.circuitTimer){ state.circuitTimer.muted = !state.circuitTimer.muted; persistCircuitProgress(state.circuitTimer); render(); }
+  }
   else if(action === 'clearworkout'){
     clearWorkoutTemplateForCurrentDay();
   }
@@ -6344,6 +6910,12 @@ async function handleClick(e){
   }
   else if(action === 'exportsampleplan'){
     exportSamplePlanWorkbook();
+  }
+  else if(action === 'exportcircuitplan'){
+    exportCircuitPlanWorkbook(false);
+  }
+  else if(action === 'deletesavedcircuit'){
+    deleteSavedCircuit(btn.dataset.id || '');
   }
   else if(action === 'saverecovery'){
     saveRecoverySnapshot();
@@ -6936,6 +7508,8 @@ async function restoreRecoverySnapshot(snapshot){
     tempGroupMembers: [],
     feedbackQueue: [],
     reactions: {},
+    circuitTemplates: [],
+    circuitExercises: [],
     handoffMode: false,
     customTheme: null,
     social: null,
@@ -6984,6 +7558,7 @@ async function restoreRecoverySnapshot(snapshot){
   state.exportStart = profile.dateMin;
   state.exportEnd = profile.dateMax;
   state.timer = null;
+  state.circuitTimer = null;
   state.updateStatus = null;
   state.importTargetProfile = '';
   state.importTargetClient = '';
@@ -7026,6 +7601,89 @@ function deliverNearbyWorkbook(wb, filename){
   }
   showToast('Nearby sharing is only available in the Android app.');
   return false;
+}
+
+function buildCircuitPlanWorkbook(){
+  const profile = currentProfile();
+  const plan = currentPlan() || {sessions:{}};
+  const wb = XLSX.utils.book_new();
+  const meta = [
+    ['Format','GymTrackerCircuitPlanV1'],
+    ['ProfileId',state.profile],
+    ['ProfileName',profile.name || 'Circuit Plan'],
+    ['Users',(profile.clients || []).join('|')],
+    ['Source','Knurl circuit plan']
+  ];
+  const planRows = [['Date','Day','Label','CircuitId','CircuitOrder']];
+  const circuitRows = [['CircuitId','CircuitName','Rounds','ExerciseSeconds','ExerciseRestSeconds','RoundRestSeconds']];
+  const exerciseRows = [['CircuitId','ExerciseOrder','ExerciseName']];
+  const names = new Set();
+  Object.entries(plan.sessions || {}).sort(([a],[b]) => a.localeCompare(b)).forEach(([date,tpl]) => {
+    if(tpl.mode !== 'circuit') return;
+    (tpl.circuits || []).forEach((circuit, index) => {
+      const id = circuit.id || `circuit-${date}-${index + 1}`;
+      planRows.push([date, tpl.day || weekdayName(date), tpl.label || '', id, index + 1]);
+      circuitRows.push([id, circuit.name || `Circuit ${index + 1}`, circuit.rounds || 3, circuit.workSeconds || 45, circuit.exerciseRestSeconds == null ? 15 : circuit.exerciseRestSeconds, circuit.roundRestSeconds == null ? 60 : circuit.roundRestSeconds]);
+      (circuit.exercises || []).forEach((name, exerciseIndex) => { exerciseRows.push([id, exerciseIndex + 1, name]); names.add(name); });
+    });
+  });
+  (APP_PREFS.circuitTemplates || []).forEach(circuit => {
+    const id = circuit.id || `saved-${circuit.name}`;
+    if(!circuitRows.some(row => row[0] === id)){
+      circuitRows.push([id, circuit.name || id, circuit.rounds || 3, circuit.workSeconds || 45, circuit.exerciseRestSeconds == null ? 15 : circuit.exerciseRestSeconds, circuit.roundRestSeconds == null ? 60 : circuit.roundRestSeconds]);
+      (circuit.exercises || []).forEach((name, index) => { exerciseRows.push([id, index + 1, name]); names.add(name); });
+    }
+  });
+  const availableRows = [['ExerciseName'], ...uniqueStrings([...(APP_PREFS.circuitExercises || []), ...names]).sort().map(name => [name])];
+  const instructions = [
+    ['Knurl Circuit Plan Workbook'],
+    ['Format: GymTrackerCircuitPlanV1'],
+    ['CircuitPlan assigns circuits to dates. Circuits defines timing and rounds. CircuitExercises lists the exercises in each circuit. Exercises populates the available exercise picker.'],
+    ['A circuit plan import also adds its circuits and exercise names to the reusable library.'],
+    ['Exercise time and rest values are seconds. Use multiples of 5 seconds.'],
+    ['Import this workbook from Knurl > Plan > Import Plan.']
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(meta), 'PlanMeta');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(planRows), 'CircuitPlan');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(circuitRows), 'Circuits');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(exerciseRows), 'CircuitExercises');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(availableRows), 'Exercises');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(instructions), 'Instructions');
+  return wb;
+}
+
+function exportCircuitPlanWorkbook(share){
+  if(!window.XLSX){ showToast('Spreadsheet export needs SheetJS to load.'); return; }
+  deliverWorkbook(buildCircuitPlanWorkbook(), 'GymTrackerCircuitPlanV1.xlsx', !!share);
+  showToast(share ? 'Circuit plan ready to share.' : 'Circuit plan exported.');
+}
+
+function importCircuitPlanWorkbook(wb){
+  if(!wb.Sheets.PlanMeta || !wb.Sheets.CircuitPlan || !wb.Sheets.Circuits || !wb.Sheets.CircuitExercises) return null;
+  const metaRows = XLSX.utils.sheet_to_json(wb.Sheets.PlanMeta, {header:1, defval:''});
+  const meta = {}; metaRows.forEach(row => { if(row[0]) meta[row[0]] = row[1]; });
+  if(meta.Format !== 'GymTrackerCircuitPlanV1') return null;
+  const circuits = {};
+  XLSX.utils.sheet_to_json(wb.Sheets.Circuits, {defval:''}).forEach(row => {
+    if(!row.CircuitId) return;
+    circuits[row.CircuitId] = {id:String(row.CircuitId), name:String(row.CircuitName || row.CircuitId), rounds:Math.max(1, Number(row.Rounds || 3)), workSeconds:Math.max(5, Number(row.ExerciseSeconds || 45)), exerciseRestSeconds:Math.max(0, Number(row.ExerciseRestSeconds == null ? 15 : row.ExerciseRestSeconds)), roundRestSeconds:Math.max(0, Number(row.RoundRestSeconds == null ? 60 : row.RoundRestSeconds)), exercises:[]};
+  });
+  XLSX.utils.sheet_to_json(wb.Sheets.CircuitExercises, {defval:''}).forEach(row => { if(circuits[row.CircuitId] && row.ExerciseName) circuits[row.CircuitId].exercises.push({order:Number(row.ExerciseOrder || 999),name:String(row.ExerciseName).trim()}); });
+  Object.values(circuits).forEach(c => { c.exercises = c.exercises.sort((a,b) => a.order - b.order).map(item => item.name); });
+  const sessions = {};
+  XLSX.utils.sheet_to_json(wb.Sheets.CircuitPlan, {defval:''}).forEach(row => {
+    if(!row.Date || !circuits[row.CircuitId]) return;
+    if(!sessions[row.Date]) sessions[row.Date] = {day:row.Day || weekdayName(row.Date), label:row.Label || 'Circuit Workout', kind:'circuit', mode:'circuit', circuits:[], exercises:[], sourceTitle:'Imported circuit plan'};
+    sessions[row.Date].circuits.push({order:Number(row.CircuitOrder || 999), ...JSON.parse(JSON.stringify(circuits[row.CircuitId]))});
+  });
+  Object.values(sessions).forEach(tpl => tpl.circuits.sort((a,b) => a.order - b.order).forEach(c => delete c.order));
+  if(wb.Sheets.Exercises){
+    XLSX.utils.sheet_to_json(wb.Sheets.Exercises, {defval:''}).forEach(row => { if(row.ExerciseName) APP_PREFS.circuitExercises.push(String(row.ExerciseName).trim()); });
+  }
+  const dates = Object.keys(sessions).sort();
+  if(!dates.length) throw new Error('Circuit plan has no dated circuit workouts.');
+  Object.values(circuits).forEach(c => rememberCircuitTemplate(c));
+  return {source:meta.Source || 'Imported circuit plan', clients:String(meta.Users || '').split('|').filter(Boolean), days:Array.from(new Set(dates.map(weekdayName))), dateMin:dates[0], dateMax:dates[dates.length - 1], sessions, stretches:APPDATA.stretches || []};
 }
 
 function buildPlanWorkbook(start = state.exportStart, end = state.exportEnd){
@@ -7887,7 +8545,7 @@ async function processImportedWorkbook(wb, filename, mode = state.importMode){
     showToast('Workout data imported.');
     return;
   }
-  const parsed = importSharedPlanWorkbook(wb) || parsePlanWorkbook(wb, targetProfile, filename);
+  const parsed = importCircuitPlanWorkbook(wb) || importSharedPlanWorkbook(wb) || parsePlanWorkbook(wb, targetProfile, filename);
   if(targetClient) parsed.clients = [targetClient];
 
   // The plan starts the day it is uploaded, not across dates already behind us.

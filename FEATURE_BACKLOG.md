@@ -117,6 +117,16 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Priority: medium
   - Shipped: v1.10
 
+## In Tester Build 1.11
+
+- [ ] Circuit training mode
+  - GitHub Issue: #37
+  - Category: feature
+  - Source: user feedback
+  - Notes: A circuit day can contain multiple named circuits such as warm-up, strength, and cooldown. Each circuit stores its exercise list, rounds, exercise time, rest between exercises, and rest between rounds. The tester build adds circuit creation/conversion, reusable circuit templates, `GymTrackerCircuitPlanV1.xlsx` import/export, a landscape full-screen timer with round progress, automatic transitions, sound/vibration alerts, day-wide elapsed timing, and pause-after-five-minutes-away behavior. Circuit workouts do not log weights or reps and remain separate from standard and group workouts.
+  - Priority: high
+  - Status: tester build; user verification required before publishing
+
 ## Deferred Project: Accounts And Cloud Recovery
 
 This project is intentionally deferred. The architecture decision record is

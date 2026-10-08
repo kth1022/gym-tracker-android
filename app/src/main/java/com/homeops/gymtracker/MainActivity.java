@@ -8,6 +8,7 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -18,6 +19,7 @@ import android.provider.Settings;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -71,7 +73,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int NEARBY_PERMISSION_REQUEST = 2001;
-    private static final String SERVICE_ID = "com.homeops.gymtracker.NEARBY_WORKBOOK";
+    private static final String SERVICE_ID = BuildConfig.APPLICATION_ID + ".NEARBY_WORKBOOK";
     private static final Strategy NEARBY_STRATEGY = Strategy.P2P_POINT_TO_POINT;
     private static final String UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/kth1022/gym-tracker-android/main/latest.json";
 
@@ -167,8 +169,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (pageReady && webView != null) webView.evaluateJavascript("window.onAppPause && window.onAppPause();", null);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (pageReady && webView != null) webView.evaluateJavascript("window.onAppResume && window.onAppResume();", null);
         if (pendingUpdateApk != null && pendingUpdateApk.exists() && canInstallPackages()) {
             File apk = pendingUpdateApk;
             pendingUpdateApk = null;
@@ -339,6 +348,10 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdateFromManifest(boolean downloadWhenAvailable, boolean quietCurrent) {
+        if (BuildConfig.APPLICATION_ID.endsWith(".tester")) {
+            notifyUpdateStatus("tester", "Tester builds use a separate app and do not follow production updates.", null, null, 0, !quietCurrent);
+            return;
+        }
         new Thread(() -> {
             try {
                 if (!quietCurrent) notifyUpdateStatus("checking", "Checking for updates...");
@@ -809,6 +822,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void downloadUpdate() {
             checkForUpdateFromManifest(true, false);
+        }
+
+        @JavascriptInterface
+        public void setCircuitTimerMode(boolean active) {
+            runOnUiThread(() -> {
+                if (active) {
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                }
+            });
         }
 
         @JavascriptInterface

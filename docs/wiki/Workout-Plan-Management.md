@@ -58,3 +58,10 @@ Example:
 4. Load the Wednesday workout plan onto Friday.
 
 The load plan day selector should show weekdays from the current plan, not every calendar date.
+## Circuit training
+
+A planned or created day can be converted to circuit training from Day Tools. A circuit day can contain multiple named circuits, such as warm-up, strength, and cooldown. Each circuit has its own exercise list, round count, work time, exercise rest, and round rest.
+
+Start circuits individually. The timer switches to landscape, keeps the screen awake, advances through the configured timing automatically, and shows round progress without displaying exercise names. Circuit mode records completed rounds rather than weights or reps. The day elapsed timer includes active work and time between circuits, excludes paused time, and stops after the final circuit.
+
+Circuit templates are managed in Plan tools. Loading a saved circuit creates a new copy; changes to templates or future plans never rewrite completed workout history.

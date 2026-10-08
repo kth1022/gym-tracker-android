@@ -146,6 +146,17 @@ android {
         targetSdk 36
         versionCode knurlVersionCode
         versionName knurlVersionName
+        manifestPlaceholders = [appLabel: "Knurl"]
+    }
+
+    buildTypes {
+        sandbox {
+            initWith debug
+            applicationIdSuffix ".tester"
+            versionNameSuffix "-tester"
+            manifestPlaceholders = [appLabel: "Knurl Tester"]
+            matchingFallbacks = ["debug"]
+        }
     }
 }
 

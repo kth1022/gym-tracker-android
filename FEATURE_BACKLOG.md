@@ -129,6 +129,7 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Tester revision 1.11-test2 adds Excel serial-date normalization for circuit/shared plan imports and a two-second lead-in alarm before each phase transition.
 
 - [ ] Repair tester imports for plans and recovery snapshots
+  - GitHub Issue: #50
   - Category: bug
   - Source: tester feedback
   - Notes: Accept Excel date cells in imported plan workbooks, preserve compatibility with earlier recovery snapshot field names, accept Android file-provider MIME variants, and show the underlying import error when a file is rejected.
@@ -136,6 +137,7 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Status: fixed in tester revision 1.11-test2; user verification required
 
 - [ ] Add circuit transition countdown alarm
+  - GitHub Issue: #51
   - Category: feature
   - Source: tester feedback
   - Notes: Play a short cue at two seconds and one second before work/rest/round transitions, followed by a louder longer alarm at the transition. Apply the same behavior for workout-to-rest and rest-to-work transitions, with mute support.

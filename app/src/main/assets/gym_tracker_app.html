@@ -8510,8 +8510,8 @@ function importSharedPlanWorkbook(wb){
     clients: String((meta.Users || meta.Clients) || currentProfile().clients.join('|')).split('|').filter(Boolean),
     days: String(meta.Days || '').split('|').filter(Boolean),
     hasStretchTab: String(meta.HasStretchTab || '').toLowerCase() === 'yes',
-    dateMin: meta.DateMin || dates[0],
-    dateMax: meta.DateMax || dates[dates.length - 1],
+    dateMin: normalizeImportedIso(meta.DateMin) || dates[0],
+    dateMax: normalizeImportedIso(meta.DateMax) || dates[dates.length - 1],
     sessions,
     stretches: APPDATA.stretches || []
   };

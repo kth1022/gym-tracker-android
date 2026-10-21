@@ -43,3 +43,7 @@ Google Drive and Google Sheets import/export remains a backlog item. The intende
 ## Circuit plans
 
 Circuit workouts use a separate `GymTrackerCircuitPlanV1.xlsx` workbook. The workbook contains `PlanMeta`, `CircuitPlan`, `Circuits`, `CircuitExercises`, `Exercises`, and `Instructions` sheets. `CircuitPlan` assigns named circuits to dates, `Circuits` stores rounds and timing in seconds, `CircuitExercises` stores exercise order, and `Exercises` populates the available exercise picker. Importing a circuit workbook also saves its circuits for reuse in Plan tools.
+
+Circuit and shared plan imports accept ISO dates and normal Excel date cells. If Android's file picker does not filter a recovery JSON file correctly, choose the file through the general file picker; the app accepts JSON MIME variants and validates the snapshot before replacing local data.
+
+Circuit timer alerts give a short cue at two seconds and one second before a work/rest/round transition, followed by a louder longer alarm at the transition. The timer's mute control disables both sound and vibration.

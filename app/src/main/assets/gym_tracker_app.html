@@ -2791,19 +2791,49 @@ function circuitPhaseElapsed(timer){
   return Math.max(0, Number(timer.phaseElapsedBase || 0) + Math.floor((end - Number(timer.phaseStartedAt || end)) / 1000));
 }
 
-function circuitBeep(){
+function circuitAudioContext(){
   try{
-    if(!window.__knurlAudio) window.__knurlAudio = new (window.AudioContext || window.webkitAudioContext)();
-    const ctx = window.__knurlAudio;
+    if(!window.__knurlAudio){
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if(!AudioCtor) return null;
+      window.__knurlAudio = new AudioCtor();
+    }
+    if(window.__knurlAudio.state === 'suspended' && window.__knurlAudio.resume) window.__knurlAudio.resume().catch(() => {});
+    return window.__knurlAudio;
+  } catch(e){ return null; }
+}
+
+function circuitTone({frequency = 720, duration = 0.18, peak = 0.18, type = 'sine'} = {}){
+  const ctx = circuitAudioContext();
+  if(!ctx) return;
+  try{
+    const start = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.frequency.value = 720;
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.32);
-    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.34);
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(start); osc.stop(start + duration + 0.02);
   } catch(e){}
-  try { if(navigator.vibrate) navigator.vibrate([120,80,120]); } catch(e){}
+}
+
+function circuitLeadInAlarm(){
+  circuitTone({frequency:820, duration:0.14, peak:0.22, type:'square'});
+  try { if(navigator.vibrate) navigator.vibrate([90,70,90]); } catch(e){}
+}
+
+function circuitTransitionAlarm(){
+  circuitTone({frequency:980, duration:0.68, peak:0.42, type:'square'});
+  setTimeout(() => circuitTone({frequency:1240, duration:0.42, peak:0.3, type:'square'}), 110);
+  try { if(navigator.vibrate) navigator.vibrate([180,80,320]); } catch(e){}
+}
+
+function circuitStartAlarm(){
+  circuitTone({frequency:650, duration:0.22, peak:0.2});
+  try { if(navigator.vibrate) navigator.vibrate([100]); } catch(e){}
 }
 
 function persistCircuitProgress(timer){
@@ -2877,7 +2907,7 @@ function startCircuitTimer(index){
   stopCircuitTimerTick();
   circuitTimerTick = setInterval(updateCircuitTimerDom, 250);
   if(window.AndroidBridge && typeof window.AndroidBridge.setCircuitTimerMode === 'function') window.AndroidBridge.setCircuitTimerMode(true);
-  if(!timer.muted) circuitBeep();
+  if(!timer.muted) circuitStartAlarm();
   persistCircuitProgress(timer);
   render();
 }
@@ -2899,7 +2929,7 @@ function completeCircuitTimer(){
   state.circuitTimer = null;
   stopCircuitTimerTick();
   if(window.AndroidBridge && typeof window.AndroidBridge.setCircuitTimerMode === 'function') window.AndroidBridge.setCircuitTimerMode(false);
-  if(!timer.muted) circuitBeep();
+  if(!timer.muted) circuitTransitionAlarm();
   scheduleSave(); render();
   showToast(allDone ? 'Circuit workout complete.' : 'Circuit complete. Start the next circuit when ready.');
 }
@@ -2911,6 +2941,7 @@ function advanceCircuitTimer(){
   const circuit = tpl && tpl.circuits && tpl.circuits[timer.circuitIndex];
   if(!circuit) return;
   const count = Math.max(1, (circuit.exercises || []).length);
+  if(!timer.muted) circuitTransitionAlarm();
   if(timer.phase === 'work'){
     if(timer.exerciseIndex < count - 1){ timer.phase = 'exerciseRest'; timer.phaseDuration = Number(circuit.exerciseRestSeconds || 15); }
     else if(timer.roundIndex < Number(circuit.rounds || 1) - 1){ timer.phase = 'roundRest'; timer.phaseDuration = Number(circuit.roundRestSeconds || 60); }
@@ -2920,8 +2951,7 @@ function advanceCircuitTimer(){
   } else {
     timer.roundIndex += 1; timer.exerciseIndex = 0; timer.phase = 'work'; timer.phaseDuration = Number(circuit.workSeconds || 45);
   }
-  timer.phaseElapsedBase = 0; timer.phaseStartedAt = Date.now();
-  if(!timer.muted) circuitBeep();
+  timer.phaseElapsedBase = 0; timer.phaseStartedAt = Date.now(); timer.lastLeadSecond = null;
   persistCircuitProgress(timer); render();
 }
 
@@ -2930,6 +2960,11 @@ function updateCircuitTimerDom(){
   if(!timer){ stopCircuitTimerTick(); return; }
   const elapsed = circuitPhaseElapsed(timer);
   if(elapsed >= timer.phaseDuration){ advanceCircuitTimer(); return; }
+  const secondsRemaining = Math.ceil(timer.phaseDuration - elapsed);
+  if(secondsRemaining > 0 && secondsRemaining <= 2 && timer.lastLeadSecond !== secondsRemaining){
+    timer.lastLeadSecond = secondsRemaining;
+    if(!timer.muted) circuitLeadInAlarm();
+  }
   const clock = document.querySelector('[data-circuit-clock]');
   if(clock) clock.textContent = formatTimer(Math.max(0, timer.phaseDuration - elapsed));
   const sess = getSession(timer.date || state.date, timer.client || state.client);
@@ -5341,10 +5376,10 @@ const HELP_TOPICS = [
 <div class="helplist">
         <div class="helpitem"><b>Import plan</b><span>Load a spreadsheet workout plan. A new plan starts from the day you import it and never rewrites past days. If today already has a logged workout, the plan starts on its next workout day instead. Dates before that keep their existing plan and data.</span></div>
         <div class="helpitem"><b>Import workout data</b><span>Load completed workout data from another user or device. The app detects the workbook date range and selects it by default, so older history and today's record are included.</span></div>
-        <div class="helpitem"><b>Restore recovery snapshot</b><span>Choose a private GymTrackerRecoveryV1 JSON snapshot to restore the plan, workout logs, group members, rest-day data, and preferences together. This replaces the current local data.</span></div>
+        <div class="helpitem"><b>Restore recovery snapshot</b><span>Choose a private GymTrackerRecoveryV1 JSON snapshot to restore the plan, workout logs, group members, rest-day data, and preferences together. This replaces the current local data. Snapshots from earlier Knurl versions are accepted when they contain the plan and workout data fields.</span></div>
         <div class="helpitem"><b>Export workout data</b><span>Choose a date range and export completed logs for review, progress tracking, or plan adjustments.</span></div>
         <div class="helpitem"><b>Export plan</b><span>Export the planned routine for a date range so another user can import the same workout plan.</span></div>
-        <div class="helpitem"><b>Circuit workouts</b><span>Use Day Tools to convert a workout day to circuit training, or choose Circuit when creating a workout. A day can contain multiple named circuits. Each circuit has rounds, exercise time, exercise rest, and round rest. Start each circuit when you are ready; the landscape timer advances automatically and shows round progress without displaying exercise names.</span></div>
+        <div class="helpitem"><b>Circuit workouts</b><span>Use Day Tools to convert a workout day to circuit training, or choose Circuit when creating a workout. A day can contain multiple named circuits. Each circuit has rounds, exercise time, exercise rest, and round rest. Start each circuit when you are ready; the landscape timer advances automatically and shows round progress without displaying exercise names. The timer gives cues at two seconds and one second before each transition, followed by a longer alarm when the phase changes. Mute it from the timer overlay.</span></div>
         <div class="helpitem"><b>Saved circuits</b><span>Circuits are saved as reusable templates in Plan tools. Loading one creates a new copy, so editing a day never changes completed history or the saved template. Circuit plans use the GymTrackerCircuitPlanV1 workbook and include an Exercises sheet for the available exercise picker.</span></div>
         <div class="helpitem"><b>Plan templates</b><span>Export a blank workbook when building a new plan from scratch, or export the sample workbook to see a complete import-ready example.</span></div>
         <div class="helpitem"><b>Sharing</b><span>Use Android share when sending a file through another app, Nearby Send and Receive when both users are present, or the Android file receiver when someone opens a shared Knurl workbook on the device.</span></div>
@@ -6449,9 +6484,9 @@ function render(){
   const root = document.getElementById('app');
   root.innerHTML = `
     ${renderScreenHead()}
-    <input type="file" id="importPlanFile" accept=".xlsx" style="display:none">
-    <input type="file" id="importDataFile" accept=".xlsx" style="display:none">
-    <input type="file" id="importRecoveryFile" accept=".json,application/json" style="display:none">
+    <input type="file" id="importPlanFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
+    <input type="file" id="importDataFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
+    <input type="file" id="importRecoveryFile" accept=".json,application/json,text/json,text/plain,*/*" style="display:none">
     <div class="content">
       ${renderUpdateAlert()}
       ${state.tab === 'log' ? renderLogView() : state.tab === 'progress' ? renderProgressView() : state.tab === 'plan' ? renderPlanView() : state.tab === 'friends' ? renderFriendsView() : renderUsersView()}
@@ -7480,10 +7515,13 @@ function restoreRecoveryObject(target, source){
 }
 
 async function restoreRecoverySnapshot(snapshot){
-  if(!snapshot || snapshot.format !== 'GymTrackerRecoveryV1'){
+  if(!snapshot || !['GymTrackerRecoveryV1','Gym_Tracker_Recovery_V1'].includes(snapshot.format)){
     throw new Error('This is not a Knurl recovery snapshot.');
   }
-  if(!snapshot.profiles || !snapshot.workoutData || !snapshot.customPlans){
+  const profiles = snapshot.profiles || snapshot.profileData;
+  const workoutData = snapshot.workoutData || snapshot.db || snapshot.DB;
+  const customPlans = snapshot.customPlans || snapshot.customPlan || snapshot.plans;
+  if(!profiles || !workoutData || !customPlans){
     throw new Error('The recovery snapshot is missing plan or workout data.');
   }
   const confirmed = await showFormDialog({
@@ -7495,10 +7533,10 @@ async function restoreRecoverySnapshot(snapshot){
   });
   if(!confirmed) return;
 
-  restoreRecoveryObject(PROFILES, snapshot.profiles);
-  DB = cloneRecoveryValue(snapshot.workoutData) || {};
-  CUSTOM_PLAN = cloneRecoveryValue(snapshot.customPlans) || {};
-  STRETCH_DB = cloneRecoveryValue(snapshot.stretchData) || {};
+  restoreRecoveryObject(PROFILES, profiles);
+  DB = cloneRecoveryValue(workoutData) || {};
+  CUSTOM_PLAN = cloneRecoveryValue(customPlans) || {};
+  STRETCH_DB = cloneRecoveryValue(snapshot.stretchData || snapshot.stretchDataByPerson || {}) || {};
   APP_PREFS = {
     onboarded: false,
     theme: 'strength',
@@ -7513,7 +7551,7 @@ async function restoreRecoverySnapshot(snapshot){
     handoffMode: false,
     customTheme: null,
     social: null,
-    ...(cloneRecoveryValue(snapshot.appPrefs) || {})
+    ...(cloneRecoveryValue(snapshot.appPrefs || snapshot.preferences) || {})
   };
   state = {...state, ...(cloneRecoveryValue(snapshot.state) || {})};
 
@@ -7672,11 +7710,13 @@ function importCircuitPlanWorkbook(wb){
   Object.values(circuits).forEach(c => { c.exercises = c.exercises.sort((a,b) => a.order - b.order).map(item => item.name); });
   const sessions = {};
   XLSX.utils.sheet_to_json(wb.Sheets.CircuitPlan, {defval:''}).forEach(row => {
-    if(!row.Date || !circuits[row.CircuitId]) return;
-    if(!sessions[row.Date]) sessions[row.Date] = {day:row.Day || weekdayName(row.Date), label:row.Label || 'Circuit Workout', kind:'circuit', mode:'circuit', circuits:[], exercises:[], sourceTitle:'Imported circuit plan'};
-    sessions[row.Date].circuits.push({order:Number(row.CircuitOrder || 999), ...JSON.parse(JSON.stringify(circuits[row.CircuitId]))});
+    const date = normalizeImportedIso(row.Date);
+    if(!date || !circuits[row.CircuitId]) return;
+    if(!sessions[date]) sessions[date] = {day:row.Day || weekdayName(date), label:row.Label || 'Circuit Workout', kind:'circuit', mode:'circuit', circuits:[], exercises:[], sourceTitle:'Imported circuit plan'};
+    sessions[date].circuits.push({order:Number(row.CircuitOrder || 999), ...JSON.parse(JSON.stringify(circuits[row.CircuitId]))});
   });
   Object.values(sessions).forEach(tpl => tpl.circuits.sort((a,b) => a.order - b.order).forEach(c => delete c.order));
+  ensurePrefsShape();
   if(wb.Sheets.Exercises){
     XLSX.utils.sheet_to_json(wb.Sheets.Exercises, {defval:''}).forEach(row => { if(row.ExerciseName) APP_PREFS.circuitExercises.push(String(row.ExerciseName).trim()); });
   }
@@ -8415,9 +8455,10 @@ function importSharedPlanWorkbook(wb){
 
   const sessions = {};
   XLSX.utils.sheet_to_json(wb.Sheets.PlanSessions, {defval:''}).forEach(row => {
-    if(!row.Date) return;
-    sessions[row.Date] = {
-      day: row.Day || weekdayName(row.Date),
+    const date = normalizeImportedIso(row.Date);
+    if(!date) return;
+    sessions[date] = {
+      day: row.Day || weekdayName(date),
       label: row.Label || 'Workout',
       kind: row.Kind || 'shared',
       warmup: row.Warmup || '',
@@ -8429,8 +8470,9 @@ function importSharedPlanWorkbook(wb){
     };
   });
   XLSX.utils.sheet_to_json(wb.Sheets.PlanExercises, {defval:''}).forEach(row => {
-    if(!row.Date || !sessions[row.Date]) return;
-    sessions[row.Date].exercises.push({
+    const date = normalizeImportedIso(row.Date);
+    if(!date || !sessions[date]) return;
+    sessions[date].exercises.push({
       n: row.Exercise || '',
       s: row.TargetSets || '',
       r: row.TargetRepsTime || '',
@@ -8441,14 +8483,15 @@ function importSharedPlanWorkbook(wb){
   Object.values(sessions).forEach(tpl => tpl.exercises.sort((a,b) => a.order - b.order));
   if(wb.Sheets.PlanStretches){
     XLSX.utils.sheet_to_json(wb.Sheets.PlanStretches, {defval:''}).forEach(row => {
-      if(!row.Date || !sessions[row.Date]) return;
+      const date = normalizeImportedIso(row.Date);
+      if(!date || !sessions[date]) return;
       if(String(row.Removed || '').toLowerCase() === 'yes'){
-        sessions[row.Date].stretchRemoved = true;
-        sessions[row.Date].stretches = [];
+        sessions[date].stretchRemoved = true;
+        sessions[date].stretches = [];
         return;
       }
-      if(!sessions[row.Date].stretches) sessions[row.Date].stretches = [];
-      sessions[row.Date].stretches.push({
+      if(!sessions[date].stretches) sessions[date].stretches = [];
+      sessions[date].stretches.push({
         time: row.Time || '',
         name: row.Name || '',
         focus: row.Focus || '',
@@ -8619,7 +8662,8 @@ function importWorkbookFile(file){
       console.error(err);
       state.importTargetProfile = '';
       state.importTargetClient = '';
-      showToast(state.importMode === 'results' ? 'Workout data import failed. Use an exported workout data file.' : 'Plan import failed. Use a workout plan workbook.');
+      const kind = state.importMode === 'results' ? 'Workout data' : 'Plan';
+      showToast(`${kind} import failed: ${err.message || 'Use a compatible exported workbook.'}`);
     }
   };
   reader.readAsArrayBuffer(file);

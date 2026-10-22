@@ -196,8 +196,8 @@ textarea:focus{ outline:none; border-color:var(--amber); }
 .setrow.timedrow > .stepper:not(.timeinput){ grid-column:2; grid-row:1; min-width:0; }
 .setrow.timedrow > .timeinput{ grid-column:3; grid-row:1; min-width:0; }
 .setrow.timedrow > .timerstart{ grid-column:4; grid-row:1; width:100%; }
-.setrow.timedrow > .setlog{ grid-column:1 / span 2; grid-row:2; width:100%; height:38px; }
-.setrow.timedrow > .setaction{ grid-row:2; width:auto; height:38px; border-radius:var(--radius-sm); }
+.setrow.timedrow > .setlog{ grid-column:2; grid-row:2; width:38px; height:38px; padding:0; }
+.setrow.timedrow > .setaction{ grid-row:2; width:38px; height:38px; border-radius:var(--radius-sm); }
 .setrow.timedrow > .clearset{ grid-column:3; }
 .setrow.timedrow > .deleteset{ grid-column:4; }
 .setnum{ width:38px; font-size:12px; color:var(--text-dim); flex:none; }
@@ -2171,7 +2171,7 @@ function showConfirmDialog({title, message='', confirmText='Continue', cancelTex
   }).then(result => !!result);
 }
 
-function showCircuitEditorDialog({title, circuit = {}, available = [], defaultExercises = [], wizard = false}){
+function showCircuitEditorDialog({title, circuit = {}, available = [], defaultExercises = [], wizard = false, hasNext = true}){
   return new Promise(resolve => {
     const prior = document.querySelector('.modalbackdrop');
     if(prior) prior.remove();
@@ -2195,10 +2195,13 @@ function showCircuitEditorDialog({title, circuit = {}, available = [], defaultEx
         <label>Additional exercise names<textarea name="manualExercises" placeholder="One exercise per line"></textarea></label>
         <div class="modalactions">
           <button type="button" class="ghost" data-modal-cancel>Cancel</button>
-          ${wizard ? '<button type="submit" name="wizardAction" value="next">Next</button><button type="submit" class="primary" name="wizardAction" value="complete">Complete Plan</button>' : '<button type="submit" class="primary" name="wizardAction" value="save">Save</button>'}
+          ${wizard ? `${hasNext ? '<button type="submit" data-wizard-action="next">Next</button>' : ''}<button type="submit" class="primary" data-wizard-action="complete">Complete Plan</button>` : '<button type="submit" class="primary" data-wizard-action="save">Save</button>'}
         </div>
       </form>`;
     const close = result => { backdrop.remove(); resolve(result); };
+    backdrop.querySelectorAll('[data-wizard-action]').forEach(button => {
+      button.addEventListener('click', () => { backdrop.dataset.wizardAction = button.dataset.wizardAction; });
+    });
     backdrop.querySelector('form').addEventListener('submit', e => {
       e.preventDefault();
       const form = e.currentTarget;
@@ -2216,7 +2219,8 @@ function showCircuitEditorDialog({title, circuit = {}, available = [], defaultEx
         exercises
       };
       if(!data.name){ showToast('Enter a circuit name.'); return; }
-      close({action: e.submitter?.value || 'save', circuit: data});
+      const action = backdrop.dataset.wizardAction || e.submitter?.dataset?.wizardAction || e.submitter?.value || (wizard ? 'next' : 'save');
+      close({action, circuit: data});
     });
     backdrop.querySelector('[data-modal-cancel]').addEventListener('click', () => close(null));
     document.body.appendChild(backdrop);
@@ -2698,7 +2702,8 @@ async function buildCircuitDayWizard(baseTemplate = null){
       circuit: previous,
       available: circuitAvailableExercises(),
       defaultExercises: previous.exercises,
-      wizard:true
+      wizard:true,
+      hasNext: index < count - 1
     });
     if(!result) return;
     circuits.push(rememberCircuitTemplate(result.circuit));
@@ -4507,12 +4512,12 @@ function renderSetRow(ex, idx, s, options = {}){
   // These compact rows follow the same draft rules as the big single-set card:
   // nothing counts as logged until this button is pressed.
   const logged = isLoggedSet(s);
-  const logBtn = `<button class="setlog${logged ? ' islogged' : ''}" data-action="${logged ? 'editloggedset' : 'logset'}" data-exercise="${escapeHtml(exName)}" data-idx="${idx}"${personAttr} title="${logged ? 'Edit this logged set' : 'Log this set'}">${logged ? '\u2713' : 'Log'}</button>`;
+  const logBtn = `<button class="setlog${logged ? ' islogged' : ''}" data-action="${logged ? 'editloggedset' : 'logset'}" data-exercise="${escapeHtml(exName)}" data-idx="${idx}"${personAttr} title="${logged ? 'Edit this logged set' : 'Log this set'}" aria-label="${logged ? 'Edit logged set' : 'Log set'}">${logged ? '&#9998;' : '&#10003;'}</button>`;
   const repsControl = timed
     ? `<div class="timeentry"><input type="text" inputmode="decimal" class="numin" data-field="r" value="${s.r ?? ''}" placeholder="sec"><span>sec</span></div>`
     : `<button data-action="nudge" data-field="r" data-delta="-1">\u2013</button><input type="number" inputmode="numeric" class="numin" data-field="r" value="${s.r ?? ''}" placeholder="reps"><button data-action="nudge" data-field="r" data-delta="1">+</button>`;
   const timerButton = timed
-    ? `<button class="timerstart" data-action="startsettimer" data-targetseconds="${duration}" title="Start timer">Start</button>`
+    ? `<button class="timerstart" data-action="startsettimer" data-targetseconds="${duration}" title="Start timer" aria-label="Start timer">&#9654;</button>`
     : '';
   return `
   <div class="setrow ${timed ? 'timedrow' : ''}" data-exercise="${escapeHtml(exName)}" data-idx="${idx}"${personAttr}>
@@ -4527,7 +4532,7 @@ function renderSetRow(ex, idx, s, options = {}){
     </div>
     ${timerButton}
     ${logBtn}
-    <button class="setaction clearset" data-action="clearset" title="Clear set data" aria-label="Clear set data">&#8634;</button>
+    <button class="setaction clearset" data-action="clearset" title="Erase set data" aria-label="Erase set data">&#8634;</button>
     <button class="setaction deleteset" data-action="deleteset" title="Delete set" aria-label="Delete set">&#215;</button>
   </div>`;
 }

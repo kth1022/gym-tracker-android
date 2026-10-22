@@ -15,6 +15,23 @@ Use this file to collect feature ideas between releases. Add ideas here as they 
 - Every tester build and public release must follow `docs/release-checklist.md`.
 - Every shipped update still needs an increased `versionCode`, rebuilt APK, updated `latest.json`, a GitHub Release asset, updated in-app Help when workflows change, and updated wiki source in `docs/wiki/`.
 
+## GitHub Backlog Sync
+
+Last verified against `kth1022/gym-tracker-android` on 2026-10-21. GitHub has 28 open
+issues, and all 28 are represented in this file.
+
+- **Awaiting tester verification:** #37, #50, #51, #52, and #53. These remain unchecked
+  because the latest separate tester app still requires phone testing and approval.
+- **Deferred:** #3, #9, and #42-#49. These are intentionally not part of the current build.
+- **Shipped locally but still open on GitHub:** #15, #17, #18, #21, #32-#36, and #38-#41.
+  The local shipped status is intentional; the GitHub issues remain open for discussion and
+  release-housekeeping. They should not be treated as missing backlog items.
+- **Grouped duplicates:** #17/#38 are the exercise-note request, and #35/#36 are the theme
+  color-wheel request. #37 is listed only in the tester section below.
+
+Do not close a GitHub issue automatically during a documentation sync. Close or relabel one
+only after the corresponding release or tester verification is explicitly confirmed.
+
 ## Completed In v1.9.2
 
 - [x] Today shortcut on the Log date picker
@@ -140,7 +157,7 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - GitHub Issue: #51
   - Category: feature
   - Source: tester feedback
-  - Notes: Play a short cue at two seconds and one second before work/rest/round transitions, followed by a louder longer alarm at the transition. Apply the same behavior for workout-to-rest and rest-to-work transitions, with mute support.
+  - Notes: Play short cues at three, two, and one seconds before work/rest/round transitions, followed by one louder longer go alarm at the transition. Apply the same behavior for workout-to-rest and rest-to-work transitions, with mute support.
   - Priority: medium
   - Status: fixed in tester revision 1.11-test4; user verification required
 
@@ -148,7 +165,7 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - GitHub Issue: #52
   - Category: bug
   - Source: tester feedback
-  - Notes: Keep weight, seconds, and Start visible on the first row; move Log, clear, and delete actions to a second row so timed exercise controls are usable on narrow screens.
+  - Notes: Replace the four cramped text controls with compact icon buttons using standard symbols: play for Start, check/edit for Log, erase for clearing data, and x for Delete. Keep the weight and time fields visible on narrow screens.
   - Priority: high
   - Status: fixed in tester revision 1.11-test4; user verification required
 
@@ -163,8 +180,11 @@ if it is not above the published release. See `docs/release-checklist.md`.
 ## Deferred Project: Accounts And Cloud Recovery
 
 This project is intentionally deferred. The architecture decision record is
-[`docs/knurl-accounts-architecture.md`](docs/knurl-accounts-architecture.md), but these items
-are not part of the current app update. Resolve the listed decisions before implementation.
+[`docs/knurl-accounts-architecture.md`](docs/knurl-accounts-architecture.md), with the
+operator checklist in
+[`docs/knurl-accounts-cloud-recovery-guide.md`](docs/knurl-accounts-cloud-recovery-guide.md).
+These items are not part of the current app update. Resolve the listed decisions before
+implementation.
 
 - [ ] Knurl account creation and login
   - GitHub Issue: #43
@@ -244,13 +264,6 @@ Add new ideas below using this format:
   - Category: feature
   - Source: user suggestion
   - Notes: Allow users to export plans, workout logs, group member data, and recovery data to Google Drive in a Google Sheets-accessible format without leaving the app. Also evaluate importing plans or data directly from Google Sheets inside the app with validation, preview, duplicate detection, and conflict handling.
-  - Priority: medium
-
-- [ ] Circuit training mode
-  - GitHub Issue: #37
-  - Category: feature
-  - Source: in-app user feedback
-  - Notes: Allow a plan to be marked as circuit training with configurable workout and rest intervals, a selected number of circuits, and an audible alarm when it is time to move to the next exercise.
   - Priority: medium
 
 ## Later Ideas

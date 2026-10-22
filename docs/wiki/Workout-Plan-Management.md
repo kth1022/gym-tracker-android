@@ -64,6 +64,6 @@ A planned or created day can be converted to circuit training from Day Tools. A 
 
 Start circuits individually. The timer switches to landscape, keeps the screen awake, advances through the configured timing automatically, and shows round progress without displaying exercise names. Circuit mode records completed rounds rather than weights or reps. The day elapsed timer includes active work and time between circuits, excludes paused time, and stops after the final circuit.
 
-During a circuit transition, Knurl gives a short cue at two seconds and one second remaining, then a louder longer alarm when work changes to rest or rest changes to work. The same alert applies to round-rest transitions. Mute controls on the timer overlay disable sound and vibration.
+During a circuit transition, Knurl gives a short cue at three seconds, two seconds, and one second remaining, then one longer go alarm when work changes to rest or rest changes to work. The same alert applies to round-rest transitions. Mute controls on the timer overlay disable sound and vibration.
 
 Circuit templates are managed in Plan tools. Loading a saved circuit creates a new copy; changes to templates or future plans never rewrite completed workout history.

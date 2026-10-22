@@ -191,6 +191,15 @@ textarea:focus{ outline:none; border-color:var(--amber); }
 
 .setlist{ margin-top:12px; display:flex; flex-direction:column; gap:8px; }
 .setrow{ display:flex; align-items:center; gap:8px; }
+.setrow.timedrow{ display:grid; grid-template-columns:46px minmax(0,1fr) minmax(0,1fr) 70px; gap:8px; }
+.setrow.timedrow > .setnum{ grid-column:1; grid-row:1; width:auto; }
+.setrow.timedrow > .stepper:not(.timeinput){ grid-column:2; grid-row:1; min-width:0; }
+.setrow.timedrow > .timeinput{ grid-column:3; grid-row:1; min-width:0; }
+.setrow.timedrow > .timerstart{ grid-column:4; grid-row:1; width:100%; }
+.setrow.timedrow > .setlog{ grid-column:1 / span 2; grid-row:2; width:100%; height:38px; }
+.setrow.timedrow > .setaction{ grid-row:2; width:auto; height:38px; border-radius:var(--radius-sm); }
+.setrow.timedrow > .clearset{ grid-column:3; }
+.setrow.timedrow > .deleteset{ grid-column:4; }
 .setnum{ width:38px; font-size:12px; color:var(--text-dim); flex:none; }
 .stepper{ display:flex; align-items:center; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; flex:1; }
 .stepper.small{ flex:0.85; }
@@ -200,9 +209,13 @@ textarea:focus{ outline:none; border-color:var(--amber); }
   font-size:18px; cursor:pointer;
 }
 .stepper .timerstart{ width:46px; color:var(--teal); font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:0; }
+.timerstart{ height:38px; border:1px solid var(--teal); border-radius:var(--radius-sm); background:var(--teal-12); color:var(--teal); font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:0; cursor:pointer; }
 .stepper button:active{ background:rgba(255,255,255,0.06); }
 .stepper .numin{ border:none; background:transparent; padding:8px 2px; width:100%; -moz-appearance:textfield; }
 .stepper.timeinput .numin{ text-align:left; padding-left:8px; min-width:52px; }
+.timeentry{ display:flex; align-items:center; min-width:0; width:100%; }
+.timeentry .numin{ flex:1; min-width:0; }
+.timeentry span{ color:var(--teal); font-size:12px; font-weight:800; padding-right:8px; }
 .stepper .numin::-webkit-outer-spin-button,.stepper .numin::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
 .setlog{
   flex:none; min-width:44px; height:34px; padding:0 8px; border-radius:var(--radius-sm);
@@ -312,6 +325,7 @@ textarea:focus{ outline:none; border-color:var(--amber); }
   .exhead{ flex-direction:column; align-items:stretch; }
   .exactions{ max-width:100%; justify-content:flex-start; }
   .setrow:not(.kbigwrap){ display:grid; grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 40px 26px 26px; gap:5px; }
+  .setrow.timedrow{ grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 62px; gap:5px; }
   .setlog{ min-width:0; width:100%; padding:0 2px; font-size:10px; }
   .timerbar{ align-items:flex-start; }
   .timerclock{ font-size:22px; }
@@ -2826,14 +2840,13 @@ function circuitLeadInAlarm(){
 }
 
 function circuitTransitionAlarm(){
-  circuitTone({frequency:980, duration:0.68, peak:0.42, type:'square'});
-  setTimeout(() => circuitTone({frequency:1240, duration:0.42, peak:0.3, type:'square'}), 110);
+  circuitTone({frequency:980, duration:0.82, peak:0.42, type:'square'});
   try { if(navigator.vibrate) navigator.vibrate([180,80,320]); } catch(e){}
 }
 
 function circuitStartAlarm(){
-  circuitTone({frequency:650, duration:0.22, peak:0.2});
-  try { if(navigator.vibrate) navigator.vibrate([100]); } catch(e){}
+  circuitTone({frequency:980, duration:0.82, peak:0.42, type:'square'});
+  try { if(navigator.vibrate) navigator.vibrate([180,80,320]); } catch(e){}
 }
 
 function persistCircuitProgress(timer){
@@ -2961,7 +2974,7 @@ function updateCircuitTimerDom(){
   const elapsed = circuitPhaseElapsed(timer);
   if(elapsed >= timer.phaseDuration){ advanceCircuitTimer(); return; }
   const secondsRemaining = Math.ceil(timer.phaseDuration - elapsed);
-  if(secondsRemaining > 0 && secondsRemaining <= 2 && timer.lastLeadSecond !== secondsRemaining){
+  if(secondsRemaining > 0 && secondsRemaining <= 3 && timer.lastLeadSecond !== secondsRemaining){
     timer.lastLeadSecond = secondsRemaining;
     if(!timer.muted) circuitLeadInAlarm();
   }
@@ -4496,10 +4509,13 @@ function renderSetRow(ex, idx, s, options = {}){
   const logged = isLoggedSet(s);
   const logBtn = `<button class="setlog${logged ? ' islogged' : ''}" data-action="${logged ? 'editloggedset' : 'logset'}" data-exercise="${escapeHtml(exName)}" data-idx="${idx}"${personAttr} title="${logged ? 'Edit this logged set' : 'Log this set'}">${logged ? '\u2713' : 'Log'}</button>`;
   const repsControl = timed
-    ? `<input type="text" inputmode="decimal" class="numin" data-field="r" value="${s.r ?? ''}" placeholder="sec"><button class="timerstart" data-action="startsettimer" data-targetseconds="${duration}" title="Start timer">Start</button>`
+    ? `<div class="timeentry"><input type="text" inputmode="decimal" class="numin" data-field="r" value="${s.r ?? ''}" placeholder="sec"><span>sec</span></div>`
     : `<button data-action="nudge" data-field="r" data-delta="-1">\u2013</button><input type="number" inputmode="numeric" class="numin" data-field="r" value="${s.r ?? ''}" placeholder="reps"><button data-action="nudge" data-field="r" data-delta="1">+</button>`;
+  const timerButton = timed
+    ? `<button class="timerstart" data-action="startsettimer" data-targetseconds="${duration}" title="Start timer">Start</button>`
+    : '';
   return `
-  <div class="setrow" data-exercise="${escapeHtml(exName)}" data-idx="${idx}"${personAttr}>
+  <div class="setrow ${timed ? 'timedrow' : ''}" data-exercise="${escapeHtml(exName)}" data-idx="${idx}"${personAttr}>
     <span class="setnum">Set ${idx+1}</span>
     <div class="stepper">
       <button data-action="nudge" data-field="w" data-delta="-5">\u2013</button>
@@ -4509,6 +4525,7 @@ function renderSetRow(ex, idx, s, options = {}){
     <div class="stepper small ${timed ? 'timeinput' : ''}">
       ${repsControl}
     </div>
+    ${timerButton}
     ${logBtn}
     <button class="setaction clearset" data-action="clearset" title="Clear set data" aria-label="Clear set data">&#8634;</button>
     <button class="setaction deleteset" data-action="deleteset" title="Delete set" aria-label="Delete set">&#215;</button>
@@ -5379,7 +5396,7 @@ const HELP_TOPICS = [
         <div class="helpitem"><b>Restore recovery snapshot</b><span>Choose a private GymTrackerRecoveryV1 JSON snapshot to restore the plan, workout logs, group members, rest-day data, and preferences together. This replaces the current local data. Snapshots from earlier Knurl versions are accepted when they contain the plan and workout data fields.</span></div>
         <div class="helpitem"><b>Export workout data</b><span>Choose a date range and export completed logs for review, progress tracking, or plan adjustments.</span></div>
         <div class="helpitem"><b>Export plan</b><span>Export the planned routine for a date range so another user can import the same workout plan.</span></div>
-        <div class="helpitem"><b>Circuit workouts</b><span>Use Day Tools to convert a workout day to circuit training, or choose Circuit when creating a workout. A day can contain multiple named circuits. Each circuit has rounds, exercise time, exercise rest, and round rest. Start each circuit when you are ready; the landscape timer advances automatically and shows round progress without displaying exercise names. The timer gives cues at two seconds and one second before each transition, followed by a longer alarm when the phase changes. Mute it from the timer overlay.</span></div>
+        <div class="helpitem"><b>Circuit workouts</b><span>Use Day Tools to convert a workout day to circuit training, or choose Circuit when creating a workout. A day can contain multiple named circuits. Each circuit has rounds, exercise time, exercise rest, and round rest. Start each circuit when you are ready; the landscape timer advances automatically and shows round progress without displaying exercise names. The timer gives cues at three seconds, two seconds, and one second before each transition, followed by one long go alarm when the phase changes. Mute it from the timer overlay.</span></div>
         <div class="helpitem"><b>Saved circuits</b><span>Circuits are saved as reusable templates in Plan tools. Loading one creates a new copy, so editing a day never changes completed history or the saved template. Circuit plans use the GymTrackerCircuitPlanV1 workbook and include an Exercises sheet for the available exercise picker.</span></div>
         <div class="helpitem"><b>Plan templates</b><span>Export a blank workbook when building a new plan from scratch, or export the sample workbook to see a complete import-ready example.</span></div>
         <div class="helpitem"><b>Sharing</b><span>Use Android share when sending a file through another app, Nearby Send and Receive when both users are present, or the Android file receiver when someone opens a shared Knurl workbook on the device.</span></div>
@@ -7620,6 +7637,22 @@ function importRecoveryFile(file){
   reader.onerror = () => showToast('Recovery restore failed: could not read the file.');
   reader.readAsText(file);
 }
+
+async function importRecoveryBase64(base64, filename = 'Recovery.json'){
+  try{
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for(let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const text = typeof TextDecoder === 'function'
+      ? new TextDecoder('utf-8').decode(bytes)
+      : decodeURIComponent(escape(binary));
+    await restoreRecoverySnapshot(JSON.parse(text));
+  } catch(err){
+    console.error(`Recovery import failed for ${filename}`, err);
+    showToast(`Recovery restore failed: ${err.message || 'Invalid snapshot.'}`);
+  }
+}
+window.importRecoveryBase64 = importRecoveryBase64;
 
 function deliverWorkbook(wb, filename, share){
   if(window.AndroidBridge && typeof window.AndroidBridge.saveWorkbook === 'function'){

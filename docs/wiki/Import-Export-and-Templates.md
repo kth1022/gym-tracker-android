@@ -46,4 +46,4 @@ Circuit workouts use a separate `GymTrackerCircuitPlanV1.xlsx` workbook. The wor
 
 Circuit and shared plan imports accept ISO dates and normal Excel date cells. If Android's file picker does not filter a recovery JSON file correctly, choose the file through the general file picker; the app accepts JSON MIME variants and validates the snapshot before replacing local data.
 
-Circuit timer alerts give a short cue at two seconds and one second before a work/rest/round transition, followed by a louder longer alarm at the transition. The timer's mute control disables both sound and vibration.
+Circuit timer alerts give a short cue at three seconds, two seconds, and one second before a work/rest/round transition, followed by one longer go alarm at the transition. The timer's mute control disables both sound and vibration.

@@ -126,7 +126,7 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Notes: A circuit day can contain multiple named circuits such as warm-up, strength, and cooldown. Each circuit stores its exercise list, rounds, exercise time, rest between exercises, and rest between rounds. The tester build adds circuit creation/conversion, reusable circuit templates, `GymTrackerCircuitPlanV1.xlsx` import/export, a landscape full-screen timer with round progress, automatic transitions, sound/vibration alerts, day-wide elapsed timing, and pause-after-five-minutes-away behavior. Circuit workouts do not log weights or reps and remain separate from standard and group workouts.
   - Priority: high
   - Status: tester build; user verification required before publishing
-  - Tester revision 1.11-test2 adds Excel serial-date normalization for circuit/shared plan imports and a two-second lead-in alarm before each phase transition.
+  - Tester revision 1.11-test3 adds native file-picker import routing, a three-second countdown, one long go alarm, and a two-row timed-exercise layout.
 
 - [ ] Repair tester imports for plans and recovery snapshots
   - GitHub Issue: #50
@@ -134,7 +134,7 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Source: tester feedback
   - Notes: Accept Excel date cells in imported plan workbooks, preserve compatibility with earlier recovery snapshot field names, accept Android file-provider MIME variants, and show the underlying import error when a file is rejected.
   - Priority: high
-  - Status: fixed in tester revision 1.11-test2; user verification required
+  - Status: fixed in tester revision 1.11-test3; user verification required
 
 - [ ] Add circuit transition countdown alarm
   - GitHub Issue: #51
@@ -142,7 +142,15 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Source: tester feedback
   - Notes: Play a short cue at two seconds and one second before work/rest/round transitions, followed by a louder longer alarm at the transition. Apply the same behavior for workout-to-rest and rest-to-work transitions, with mute support.
   - Priority: medium
-  - Status: fixed in tester revision 1.11-test2; user verification required
+  - Status: fixed in tester revision 1.11-test3; user verification required
+
+- [ ] Improve timed-exercise set layout on phones
+  - GitHub Issue: #52
+  - Category: bug
+  - Source: tester feedback
+  - Notes: Keep weight, seconds, and Start visible on the first row; move Log, clear, and delete actions to a second row so timed exercise controls are usable on narrow screens.
+  - Priority: high
+  - Status: fixed in tester revision 1.11-test3; user verification required
 
 ## Deferred Project: Accounts And Cloud Recovery
 

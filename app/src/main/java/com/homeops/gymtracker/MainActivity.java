@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private SharedPreferences appStorage;
     private ValueCallback<Uri[]> filePathCallback;
+    private boolean fileChooserRecovery;
     private ConnectionsClient connectionsClient;
     private Runnable pendingNearbyAction;
     private String pendingNearbyJson;
@@ -123,6 +124,13 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
+                fileChooserRecovery = false;
+                for (String accept : params.getAcceptTypes()) {
+                    if (accept != null && (accept.toLowerCase(Locale.US).contains("json") || accept.toLowerCase(Locale.US).contains("text/plain"))) {
+                        fileChooserRecovery = true;
+                        break;
+                    }
+                }
                 Intent intent = params.createIntent();
                 try {
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
@@ -152,8 +160,26 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != FILE_CHOOSER_REQUEST || filePathCallback == null) return;
         Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+        if (result != null && result.length > 0 && result[0] != null) {
+            Uri selected = result[0];
+            boolean recovery = fileChooserRecovery;
+            fileChooserRecovery = false;
+            try {
+                byte[] bytes = readAllBytes(selected);
+                String base64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
+                String filename = filenameFromUri(selected);
+                filePathCallback.onReceiveValue(null);
+                filePathCallback = null;
+                if (recovery) importRecoveryBase64(base64, filename);
+                else importWorkbookBase64(base64, filename, "auto");
+                return;
+            } catch (Exception ignored) {
+                // Fall back to WebView's content URI handling below.
+            }
+        }
         filePathCallback.onReceiveValue(result);
         filePathCallback = null;
+        fileChooserRecovery = false;
     }
 
     @Override
@@ -249,6 +275,13 @@ public class MainActivity extends Activity {
                 + JSONObject.quote(base64) + ","
                 + JSONObject.quote(filename == null ? "Shared_Workbook.xlsx" : filename) + ","
                 + JSONObject.quote(mode == null ? "auto" : mode) + ");";
+        runOnUiThread(() -> webView.evaluateJavascript(script, null));
+    }
+
+    private void importRecoveryBase64(String base64, String filename) {
+        String script = "window.importRecoveryBase64 && window.importRecoveryBase64("
+                + JSONObject.quote(base64) + ","
+                + JSONObject.quote(filename == null ? "Recovery.json" : filename) + ");";
         runOnUiThread(() -> webView.evaluateJavascript(script, null));
     }
 

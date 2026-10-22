@@ -148,6 +148,17 @@ Knurl on a user's phone.
 - [ ] Update `docs/wiki/` with release notes, user guidance, and troubleshooting changes.
 - [ ] Mirror `docs/wiki/` to the GitHub Wiki when the release is approved.
 
+## Post-Release GitHub Issue Maintenance
+
+After the user approves the published release:
+
+- [ ] Close each shipped feature or fixed bug issue as `completed`.
+- [ ] Close duplicate issues as `not planned` with a comment linking the canonical issue.
+- [ ] Keep tester-build issues open until the user verifies that exact tester build.
+- [ ] Keep deferred issues open until they are implemented or intentionally retired.
+- [ ] Recheck the open issue count and update the GitHub Backlog Sync section in
+      `FEATURE_BACKLOG.md`.
+
 ## Publish
 
 - [ ] Confirm the user verified a tester build of exactly this code (see Release Cycle).

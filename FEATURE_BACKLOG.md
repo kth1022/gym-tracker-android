@@ -17,20 +17,19 @@ Use this file to collect feature ideas between releases. Add ideas here as they 
 
 ## GitHub Backlog Sync
 
-Last verified against `kth1022/gym-tracker-android` on 2026-10-21. GitHub has 28 open
-issues, and all 28 are represented in this file.
+Last verified against `kth1022/gym-tracker-android` on 2026-10-21 after issue cleanup. GitHub
+has 15 open issues, and all 15 are represented in this file.
 
 - **Awaiting tester verification:** #37, #50, #51, #52, and #53. These remain unchecked
   because the latest separate tester app still requires phone testing and approval.
 - **Deferred:** #3, #9, and #42-#49. These are intentionally not part of the current build.
-- **Shipped locally but still open on GitHub:** #15, #17, #18, #21, #32-#36, and #38-#41.
-  The local shipped status is intentional; the GitHub issues remain open for discussion and
-  release-housekeeping. They should not be treated as missing backlog items.
-- **Grouped duplicates:** #17/#38 are the exercise-note request, and #35/#36 are the theme
-  color-wheel request. #37 is listed only in the tester section below.
+- **Shipped and closed:** #15, #17, #18, #21, #32-#35, and #39-#41.
+- **Closed as duplicates:** #36 duplicates #35, and #38 duplicates/clarifies #17. The
+  canonical issues remain in the completed sections.
 
-Do not close a GitHub issue automatically during a documentation sync. Close or relabel one
-only after the corresponding release or tester verification is explicitly confirmed.
+After an approved release, close its shipped GitHub issues as completed. Close duplicate
+issues as not planned with a comment linking the canonical issue. Keep tester issues open until
+the user verifies that exact tester build on a phone.
 
 ## Completed In v1.9.2
 

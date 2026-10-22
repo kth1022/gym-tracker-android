@@ -40,6 +40,9 @@ A Data Recovery issue is different from a full recovery snapshot. It sends usefu
 
 Google Drive and Google Sheets import/export remains a backlog item. The intended workflow is fully in-app, without requiring users to leave Gym Tracker.
 
+The planning and setup checklist is in
+[`docs/google-drive-sheets-setup-guide.md`](../google-drive-sheets-setup-guide.md).
+
 ## Circuit plans
 
 Circuit workouts use a separate `GymTrackerCircuitPlanV1.xlsx` workbook. The workbook contains `PlanMeta`, `CircuitPlan`, `Circuits`, `CircuitExercises`, `Exercises`, and `Instructions` sheets. `CircuitPlan` assigns named circuits to dates, `Circuits` stores rounds and timing in seconds, `CircuitExercises` stores exercise order, and `Exercises` populates the available exercise picker. Importing a circuit workbook also saves its circuits for reuse in Plan tools.

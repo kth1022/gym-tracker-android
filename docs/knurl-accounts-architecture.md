@@ -115,6 +115,9 @@ associated anonymous identifier.
 
 ## Decisions Required Before Coding
 
+A fill-in version of this list with recommended defaults is in
+[knurl-accounts-decision-sheet.md](knurl-accounts-decision-sheet.md).
+
 - Confirm magic-link authentication for MVP, or choose another method.
 - Choose the HomeOps API runtime and deployment method on TrueNAS.
 - Choose PostgreSQL and encrypted object storage implementation.

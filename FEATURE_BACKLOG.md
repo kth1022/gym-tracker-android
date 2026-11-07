@@ -20,8 +20,7 @@ Use this file to collect feature ideas between releases. Add ideas here as they 
 Last verified against `kth1022/gym-tracker-android` on 2026-10-21 after issue cleanup. GitHub
 has 15 open issues, and all 15 are represented in this file.
 
-- **Awaiting tester verification:** #37, #50, #51, #52, and #53. These remain unchecked
-  because the latest separate tester app still requires phone testing and approval.
+- **Shipped in v1.11:** #37, #50, #51, #52, and #53.
 - **Deferred:** #3, #9, and #42-#49. These are intentionally not part of the current build.
 - **Shipped and closed:** #15, #17, #18, #21, #32-#35, and #39-#41.
 - **Closed as duplicates:** #36 duplicates #35, and #38 duplicates/clarifies #17. The
@@ -133,48 +132,47 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Priority: medium
   - Shipped: v1.10
 
-## In Tester Build 1.11
+## Completed In v1.11
 
-- [ ] Circuit training mode
+- [x] Circuit training mode
   - GitHub Issue: #37
   - Category: feature
   - Source: user feedback
-  - Notes: A circuit day can contain multiple named circuits such as warm-up, strength, and cooldown. Each circuit stores its exercise list, rounds, exercise time, rest between exercises, and rest between rounds. The tester build adds circuit creation/conversion, reusable circuit templates, `GymTrackerCircuitPlanV1.xlsx` import/export, a landscape full-screen timer with round progress, automatic transitions, sound/vibration alerts, day-wide elapsed timing, and pause-after-five-minutes-away behavior. Circuit workouts do not log weights or reps and remain separate from standard and group workouts.
+  - Notes: A circuit day can contain multiple named circuits such as warm-up, strength, and cooldown. Each circuit stores its exercise list, rounds, exercise time, rest between exercises, and rest between rounds. v1.11 adds circuit creation/conversion, reusable circuit templates, `GymTrackerCircuitPlanV1.xlsx` import/export, a landscape full-screen timer with round progress, automatic transitions, sound/vibration alerts, day-wide elapsed timing, and pause-after-five-minutes-away behavior. Circuit workouts do not log weights or reps and remain separate from standard and group workouts.
   - Priority: high
-  - Status: tester build; user verification required before publishing
-  - Tester revision 1.11-test5 includes native file-picker import routing, a three-second countdown, one long go alarm, the two-row timed-exercise layout, four evenly spaced timed-row action icons, and explicit circuit-wizard Next handling.
+  - Shipped: v1.11
 
-- [ ] Repair tester imports for plans and recovery snapshots
+- [x] Repair tester imports for plans and recovery snapshots
   - GitHub Issue: #50
   - Category: bug
   - Source: tester feedback
   - Notes: Accept Excel date cells in imported plan workbooks, preserve compatibility with earlier recovery snapshot field names, accept Android file-provider MIME variants, and show the underlying import error when a file is rejected.
   - Priority: high
-  - Status: fixed in tester revision 1.11-test5; user verification required
+  - Shipped: v1.11
 
-- [ ] Add circuit transition countdown alarm
+- [x] Add circuit transition countdown alarm
   - GitHub Issue: #51
   - Category: feature
   - Source: tester feedback
   - Notes: Play short cues at three, two, and one seconds before work/rest/round transitions, followed by one louder longer go alarm at the transition. Apply the same behavior for workout-to-rest and rest-to-work transitions, with mute support.
   - Priority: medium
-  - Status: fixed in tester revision 1.11-test5; user verification required
+  - Shipped: v1.11
 
-- [ ] Improve timed-exercise set layout on phones
+- [x] Improve timed-exercise set layout on phones
   - GitHub Issue: #52
   - Category: bug
   - Source: tester feedback
   - Notes: Replace the four cramped text controls with compact icon buttons using standard symbols: play for Start, check/edit for Log, erase for clearing data, and x for Delete. Keep the weight and time fields visible on narrow screens.
   - Priority: high
-  - Status: fixed in tester revision 1.11-test5; user verification required
+  - Shipped: v1.11
 
-- [ ] Circuit wizard Next must open the next circuit
+- [x] Circuit wizard Next must open the next circuit
   - GitHub Issue: #53
   - Category: bug
   - Source: tester feedback
   - Notes: Next saves the current circuit and opens the next circuit editor. Complete Plan is the only action that finalizes the day plan; the final circuit does not show a misleading Next action.
   - Priority: high
-  - Status: fixed in tester revision 1.11-test5; user verification required
+  - Shipped: v1.11
 
 ## Deferred Project: Accounts And Cloud Recovery
 

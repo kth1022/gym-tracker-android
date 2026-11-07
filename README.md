@@ -4,10 +4,10 @@ Knurl is a local-first Android workout tracker built around a WebView app shell.
 
 ## Current Baseline
 
-- Current update baseline: `1.10`
+- Current update baseline: `1.11`
 - Android package: `com.homeops.gymtracker`
-- Version code: `35`
-- Version name: `1.10`
+- Version code: `41`
+- Version name: `1.11`
 - Primary asset: `app/src/main/assets/gym_tracker_app.html`
 
 The v1.0 baseline was cleaned for broader use:
@@ -37,8 +37,8 @@ app/build/outputs/apk/debug/app-debug.apk
 ## Release Signing
 
 Knurl is signed with its original key (certificate `03:0F:60:F9...`), the one used
-from v1.8 to v1.9.1 and again from 1.10.1. Releases 1.9.2 and 1.10 were signed with a
-replacement key by mistake. Phones on those two releases move to 1.10.1 once with the
+from v1.8 to v1.9.1 and again from 1.11. Releases 1.9.2 and 1.10 were signed with a
+replacement key by mistake. Phones on those two releases move to 1.11 once with the
 recovery-snapshot migration; everyone else updates normally. The keystore is not stored in
 the repository.
 

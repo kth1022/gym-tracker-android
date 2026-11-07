@@ -4,15 +4,14 @@ Knurl checks for app updates automatically and from the You tab. The app reads `
 
 ## Current Public Release
 
-Version `1.10` is the current public release. It adds received friend reaction totals,
-an open-ended Start Rest timer with pause/resume/reset and 30-second markers, manual
-workout elapsed-time controls, exercise-specific notes, and exercise name/description
-editing with optional forward plan updates. It also includes the recovery-snapshot restore,
-full-range workout-data import, and replacement-key migration support from v1.9.2.
+Version `1.11` is the current public release. It adds circuit training: named circuits per day,
+reusable circuit templates, `GymTrackerCircuitPlanV1.xlsx` import/export, a landscape full-screen
+timer with a three-second countdown and a long go alarm, and a compact four-button layout for
+timed-exercise rows. It also fixes plan and recovery-snapshot imports from the Android file picker.
 
-Because the original signing key was lost, users coming from an old-key installation must
-export or save a recovery snapshot, uninstall the old app, install the replacement-signed
-APK, and restore the snapshot. New installations can install normally.
+1.11 is signed with Knurl's original key (`03:0F:60:F9...`). Phones that installed 1.9.2 or 1.10
+hold the replacement key and cannot update in place: save a recovery snapshot, uninstall Knurl,
+install 1.11, and restore the snapshot. Phones on 1.9.1 or earlier update normally.
 
 ## User Update Flow
 

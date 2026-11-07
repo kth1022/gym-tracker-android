@@ -1,9 +1,9 @@
 {
-  "versionCode": 35,
-  "versionName": "1.10",
+  "versionCode": 41,
+  "versionName": "1.11",
   "channel": "public",
-  "apkUrl": "https://github.com/kth1022/gym-tracker-android/releases/download/v1.10/gym_tracker_v1_10_code35_debug.apk",
-  "sha256": "5C5BFCE13A77A58B9BD12DA894CF511F33E50A7FDD6FFC54711A5985BFAE9D80",
-  "size": 3952831,
-  "releaseNotes": "Adds received friend reaction totals on the You screen, open-ended Start Rest timer controls with pause/resume/reset and 30-second markers, manual workout elapsed-time controls, exercise-specific notes, and exercise name/description editing with optional forward plan updates. Only exercise logging advances the workout clock after it starts; body metrics and later warm-up changes do not alter it. Also includes the v1.9.2 recovery and plan-import fixes."
+  "apkUrl": "https://github.com/kth1022/gym-tracker-android/releases/download/v1.11/gym_tracker_v1_11_code41_debug.apk",
+  "sha256": "8477A256C0A09FCE39824D6A44CF11902AADA082D5E5D7B59B43F8BFF8F42742",
+  "size": 3965835,
+  "releaseNotes": "Adds circuit training: named circuits per day with rounds, exercise time, exercise rest and round rest; reusable circuit templates; circuit plan import/export; a landscape full-screen timer with a three-second countdown and a long go alarm; and a compact four-button layout for timed-exercise rows. Fixes plan and recovery-snapshot imports from the Android file picker and the circuit wizard's Next button."
 }

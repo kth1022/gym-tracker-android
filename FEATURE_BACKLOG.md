@@ -17,10 +17,10 @@ Use this file to collect feature ideas between releases. Add ideas here as they 
 
 ## GitHub Backlog Sync
 
-Last verified against `kth1022/gym-tracker-android` on 2026-10-21 after issue cleanup. GitHub
-has 15 open issues, and all 15 are represented in this file.
+Last verified against `kth1022/gym-tracker-android` on 2026-10-21 after the 1.11 release. GitHub
+has 10 open issues, and all 10 are represented in this file.
 
-- **Shipped in v1.11:** #37, #50, #51, #52, and #53.
+- **Shipped and closed in v1.11:** #37, #50, #51, #52, and #53.
 - **Deferred:** #3, #9, and #42-#49. These are intentionally not part of the current build.
 - **Shipped and closed:** #15, #17, #18, #21, #32-#35, and #39-#41.
 - **Closed as duplicates:** #36 duplicates #35, and #38 duplicates/clarifies #17. The

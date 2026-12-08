@@ -785,6 +785,55 @@ public class MainActivity extends Activity {
             });
         }
 
+        // Silent automatic backup: no toast, same-day file is replaced, only the newest
+        // `keep` automatic backups stay. Returns "ok:<name>" or "error:<reason>".
+        @JavascriptInterface
+        public String saveAutoBackup(String filename, String text, int keep) {
+            try {
+                final String name = safeTextFilename(filename);
+                final String folder = Environment.DIRECTORY_DOWNLOADS + "/Knurl/AutoBackups";
+                ContentResolver resolver = getContentResolver();
+                Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                String[] cols = {MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME};
+                String where = MediaStore.Downloads.RELATIVE_PATH + " LIKE ? AND " + MediaStore.Downloads.DISPLAY_NAME + " LIKE ?";
+                String[] args = {folder + "%", "Knurl_AutoBackup_%"};
+                java.util.List<long[]> ids = new java.util.ArrayList<>();
+                java.util.List<String> names = new java.util.ArrayList<>();
+                try (android.database.Cursor c = resolver.query(collection, cols, where, args, MediaStore.Downloads.DISPLAY_NAME + " DESC")) {
+                    while (c != null && c.moveToNext()) {
+                        ids.add(new long[]{c.getLong(0)});
+                        names.add(c.getString(1));
+                    }
+                }
+                for (int i = 0; i < names.size(); i++) {
+                    if (names.get(i) != null && names.get(i).equals(name)) {
+                        resolver.delete(android.content.ContentUris.withAppendedId(collection, ids.get(i)[0]), null, null);
+                    }
+                }
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                values.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                values.put(MediaStore.Downloads.RELATIVE_PATH, folder);
+                Uri uri = resolver.insert(collection, values);
+                if (uri == null) return "error:Could not create backup file";
+                try (OutputStream out = resolver.openOutputStream(uri)) {
+                    if (out == null) return "error:Could not open backup file";
+                    out.write((text == null ? "" : text).getBytes(StandardCharsets.UTF_8));
+                }
+                // Prune: the query is newest-first; the file just written counts as one of `keep`.
+                int kept = 0;
+                int limit = Math.max(1, keep) - 1;
+                for (int i = 0; i < names.size(); i++) {
+                    if (names.get(i) == null || names.get(i).equals(name)) continue;
+                    if (kept < limit) { kept++; continue; }
+                    resolver.delete(android.content.ContentUris.withAppendedId(collection, ids.get(i)[0]), null, null);
+                }
+                return "ok:" + name;
+            } catch (Exception e) {
+                return "error:" + e.getMessage();
+            }
+        }
+
         @JavascriptInterface
         public void shareTextFile(String filename, String text) {
             runOnUiThread(() -> {

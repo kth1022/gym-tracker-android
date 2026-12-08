@@ -754,7 +754,7 @@ const PROFILES = {
 let DB = { main: {} };
 let STRETCH_DB = {};
 let CUSTOM_PLAN = { main: null };
-let APP_PREFS = { onboarded:false, theme:'strength', primaryUser:'', profiles:{}, friends:{}, tempGroupMembers:[], feedbackQueue:[], reactions:{}, handoffMode:false, customTheme:null, social:null, circuitTemplates:[], circuitExercises:[] };
+let APP_PREFS = { onboarded:false, theme:'strength', primaryUser:'', profiles:{}, friends:{}, tempGroupMembers:[], feedbackQueue:[], reactions:{}, handoffMode:false, customTheme:null, social:null, circuitTemplates:[], circuitExercises:[], autoBackup:{enabled:true, frequency:'weekly', lastAt:'', lastName:'', lastError:''} };
 let saveTimer = null;
 let toastTimer = null;
 let workoutTimerTick = null;
@@ -1067,7 +1067,7 @@ function todayIso(){
 
 let state = {
   profile: DEFAULT_PROFILE_ID,
-  date: clampIso(todayIso(), PROFILES[DEFAULT_PROFILE_ID].dateMin, PROFILES[DEFAULT_PROFILE_ID].dateMax),
+  date: todayIso(),
   client: '',
   tab: 'users',
   trendExercise: '',
@@ -1101,6 +1101,7 @@ function ensurePrefsShape(){
   APP_PREFS.circuitTemplates = Array.isArray(APP_PREFS.circuitTemplates) ? APP_PREFS.circuitTemplates : [];
   APP_PREFS.circuitExercises = Array.isArray(APP_PREFS.circuitExercises) ? APP_PREFS.circuitExercises : [];
   APP_PREFS.profileDefs = APP_PREFS.profileDefs || {};
+  normalizeAutoBackupPrefs();
   APP_PREFS.feedbackQueue = APP_PREFS.feedbackQueue || [];
   if(!APP_PREFS.social || typeof APP_PREFS.social !== 'object') APP_PREFS.social = {};
   const socialDefaults = {
@@ -2567,7 +2568,7 @@ function mergeCustomPlan(profileId, incoming){
 function switchProfile(id){
   state.profile = id;
   state.client = PROFILES[id].clients[0];
-  state.date = clampIso(todayIso(), PROFILES[id].dateMin, PROFILES[id].dateMax);
+  state.date = todayIso();
   state.tab = 'log';
   state.trendExercise = '';
   state.trendStart = PROFILES[id].dateMin;
@@ -5315,7 +5316,7 @@ function renderPlanView(){
         <span class="kchev">\u203a</span>
       </button>
       <button class="krow" data-action="repeatmonth">
-        <span class="kgrow"><b>Repeat next month</b><span>Copies the current routine forward</span></span>
+        <span class="kgrow"><b>Repeat routine</b><span>Adds your last four weeks again, starting today</span></span>
         <span class="kchev">\u203a</span>
       </button>
       <button class="krow" data-action="exportcircuitplan">
@@ -5407,7 +5408,8 @@ const HELP_TOPICS = [
         <div class="helpitem"><b>Saved circuits</b><span>Circuits are saved as reusable templates in Plan tools. Loading one creates a new copy, so editing a day never changes completed history or the saved template. Circuit plans use the GymTrackerCircuitPlanV1 workbook and include an Exercises sheet for the available exercise picker.</span></div>
         <div class="helpitem"><b>Plan templates</b><span>Export a blank workbook when building a new plan from scratch, or export the sample workbook to see a complete import-ready example.</span></div>
         <div class="helpitem"><b>Sharing</b><span>Use Android share when sending a file through another app, Nearby Send and Receive when both users are present, or the Android file receiver when someone opens a shared Knurl workbook on the device.</span></div>
-        <div class="helpitem"><b>Repeat next month</b><span>Copy the current routine into the following month without copying completed workout logs.</span></div>
+        <div class="helpitem"><b>Repeat routine</b><span>Adds your last four weeks of workouts again, starting today and running one month. Existing workouts, plans and logs are never changed or removed, and days that already have a workout are skipped.</span></div>
+        <div class="helpitem"><b>Automatic backup</b><span>On the You tab, choose Daily, Weekly, Monthly or Never. Knurl saves a recovery snapshot to Downloads/Knurl/AutoBackups while the app is open and keeps the newest 8. Use Back up now any time, and restore one from Data recovery.</span></div>
       </div>
 ` }
 ];
@@ -5588,6 +5590,7 @@ function renderUsersView(){
       ${krow('help', 'Help', 'How logging, plans and sharing work', '', `
         <div class="muted" style="margin:10px 0">${HELP_INTRO}</div>
         ${HELP_TOPICS.map(topic => disclose('help.' + topic.title, topic.title, '', topic.body)).join('')}`)}
+      ${krow('autobackup', 'Automatic backup', escapeHtml(describeAutoBackup()), '', renderAutoBackupBody())}
       ${krow('feedback', 'Feedback', 'Feature, bug, data recovery, general', '', renderFeedbackBody())}
     </div>
 
@@ -6755,7 +6758,7 @@ async function handleClick(e){
   }
   else if(action === 'prevday'){ state.date = shiftDate(state.date, -1); render(); }
   else if(action === 'nextday'){ state.date = shiftDate(state.date, 1); render(); }
-  else if(action === 'today'){ state.date = clampIso(todayIso(), currentProfile().dateMin, currentProfile().dateMax); render(); }
+  else if(action === 'today'){ state.date = todayIso(); render(); }
   else if(action === 'setclient'){ state.client = btn.dataset.client; state.trendExercise = ''; render(); }
   else if(action === 'tab'){ state.tab = btn.dataset.tab; render(); }
   else if(action === 'jumpdate'){ state.date = btn.dataset.date; state.tab = 'log'; render(); }
@@ -6978,6 +6981,21 @@ async function handleClick(e){
   }
   else if(action === 'saverecovery'){
     saveRecoverySnapshot();
+  }
+  else if(action === 'setbackupfreq'){
+    const f = btn.dataset.freq;
+    const ab = normalizeAutoBackupPrefs();
+    if(f === 'never'){ ab.enabled = false; ab.frequency = 'never'; }
+    else { ab.enabled = true; ab.frequency = f; }
+    storageAPI.set('app-prefs', JSON.stringify(APP_PREFS));
+    render();
+    if(autoBackupIsOn()) runAutoBackupIfDue(false, 'schedule').then(() => render());
+  }
+  else if(action === 'backupnow'){
+    runAutoBackupIfDue(true, 'manual').then(ok => {
+      showToast(ok ? 'Backup saved to Downloads/Knurl/AutoBackups.' : 'Backup failed: ' + (normalizeAutoBackupPrefs().lastError || 'not available here'));
+      render();
+    });
   }
   else if(action === 'shareplan'){
     exportPlanWorkbook(true);
@@ -7346,6 +7364,10 @@ async function init(){
   });
   render();
   scheduleAutomaticUpdateChecks();
+  setTimeout(() => { runAutoBackupIfDue(false, 'schedule'); }, 8000);
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible') runAutoBackupIfDue(false, 'schedule');
+  });
 }
 function exportWorkbook(destination = 'save'){
   if(!window.XLSX){
@@ -7512,8 +7534,8 @@ function saveTextDownload(filename, text){
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function saveRecoverySnapshot(){
-  const snapshot = {
+function buildRecoverySnapshot(){
+  return {
     format: 'GymTrackerRecoveryV1',
     exportedAt: new Date().toISOString(),
     appVersion: currentAppVersion(),
@@ -7525,8 +7547,100 @@ function saveRecoverySnapshot(){
     stretchData: STRETCH_DB,
     storage: storageDumpForRecovery()
   };
-  saveTextDownload(`Gym_Tracker_Recovery_${todayIso()}.json`, JSON.stringify(snapshot, null, 2));
+}
+
+function saveRecoverySnapshot(){
+  saveTextDownload(`Gym_Tracker_Recovery_${todayIso()}.json`, JSON.stringify(buildRecoverySnapshot(), null, 2));
   showToast('Recovery snapshot saved.');
+}
+
+// ---- Automatic backup ----
+// A silent recovery snapshot in Downloads/Knurl/AutoBackups on the chosen schedule.
+// The user can switch it off or pick daily / weekly / monthly / never.
+const AUTO_BACKUP_FREQUENCIES = [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['never','Never']];
+const AUTO_BACKUP_KEEP = 8;
+
+function normalizeAutoBackupPrefs(){
+  const ab = (APP_PREFS.autoBackup && typeof APP_PREFS.autoBackup === 'object') ? APP_PREFS.autoBackup : {};
+  APP_PREFS.autoBackup = {
+    enabled: ab.enabled !== false,
+    frequency: AUTO_BACKUP_FREQUENCIES.some(f => f[0] === ab.frequency) ? ab.frequency : 'weekly',
+    lastAt: typeof ab.lastAt === 'string' ? ab.lastAt : '',
+    lastName: typeof ab.lastName === 'string' ? ab.lastName : '',
+    lastError: typeof ab.lastError === 'string' ? ab.lastError : ''
+  };
+  return APP_PREFS.autoBackup;
+}
+
+function autoBackupIsOn(){
+  const ab = normalizeAutoBackupPrefs();
+  return ab.enabled && ab.frequency !== 'never';
+}
+
+function autoBackupDue(now = new Date()){
+  if(!autoBackupIsOn()) return false;
+  const ab = APP_PREFS.autoBackup;
+  if(!ab.lastAt) return true;
+  const last = new Date(ab.lastAt);
+  if(isNaN(last.getTime())) return true;
+  const lastDay = isoDate(last), today = isoDate(now);
+  if(ab.frequency === 'daily') return today > lastDay;
+  if(ab.frequency === 'weekly') return today >= addDays(lastDay, 7);
+  if(ab.frequency === 'monthly') return today >= addMonths(lastDay, 1);
+  return false;
+}
+
+let autoBackupBusy = false;
+// force: skip the schedule check. 'manual' also ignores the opt-out (the user asked for it).
+async function runAutoBackupIfDue(force, reason){
+  if(autoBackupBusy) return false;
+  const manual = reason === 'manual';
+  if(!manual && !autoBackupIsOn()) return false;
+  if(!force && !autoBackupDue()) return false;
+  if(!(window.AndroidBridge && typeof window.AndroidBridge.saveAutoBackup === 'function')) return false;
+  autoBackupBusy = true;
+  try{
+    const text = JSON.stringify(buildRecoverySnapshot());
+    const result = String(window.AndroidBridge.saveAutoBackup(`Knurl_AutoBackup_${todayIso()}.json`, text, AUTO_BACKUP_KEEP) || '');
+    const ab = normalizeAutoBackupPrefs();
+    if(result.startsWith('ok:')){
+      ab.lastAt = new Date().toISOString();
+      ab.lastName = result.slice(3);
+      ab.lastError = '';
+    } else {
+      ab.lastError = result.replace(/^error:/, '') || 'Backup failed';
+    }
+    storageAPI.set('app-prefs', JSON.stringify(APP_PREFS));
+    return result.startsWith('ok:');
+  } catch(e){
+    normalizeAutoBackupPrefs().lastError = String((e && e.message) || e);
+    return false;
+  } finally {
+    autoBackupBusy = false;
+  }
+}
+
+function describeAutoBackup(){
+  const ab = normalizeAutoBackupPrefs();
+  if(!ab.enabled || ab.frequency === 'never') return 'Off';
+  const label = (AUTO_BACKUP_FREQUENCIES.find(f => f[0] === ab.frequency) || [])[1] || ab.frequency;
+  return `${label}${ab.lastAt ? ' \u00b7 last ' + fmtShortDate(isoDate(new Date(ab.lastAt))) : ''}`;
+}
+
+function renderAutoBackupBody(){
+  const ab = normalizeAutoBackupPrefs();
+  const on = ab.enabled && ab.frequency !== 'never';
+  const freq = AUTO_BACKUP_FREQUENCIES.filter(f => f[0] !== 'never').map(([id, label]) =>
+    `<button class="themerow ${on && ab.frequency === id ? 'active' : ''}" data-action="setbackupfreq" data-freq="${id}">
+      <span>${label}</span>${on && ab.frequency === id ? '<span class="tick">&#10003;</span>' : ''}
+    </button>`).join('');
+  const off = `<button class="themerow ${on ? '' : 'active'}" data-action="setbackupfreq" data-freq="never"><span>Never (off)</span>${on ? '' : '<span class="tick">&#10003;</span>'}</button>`;
+  const last = ab.lastAt ? `Last backup: ${escapeHtml(new Date(ab.lastAt).toLocaleString())}${ab.lastName ? ' (' + escapeHtml(ab.lastName) + ')' : ''}.` : 'No automatic backup has been made yet.';
+  return `
+    <div class="muted" style="margin:10px 0">Knurl quietly saves a full recovery snapshot to Downloads/Knurl/AutoBackups while the app is open. The newest ${AUTO_BACKUP_KEEP} are kept. Restore one from Data recovery.</div>
+    <div class="themegrid">${freq}${off}</div>
+    <div class="muted">${last}${ab.lastError ? ' <b>Last attempt failed: ' + escapeHtml(ab.lastError) + '</b>' : ''}</div>
+    <div class="tinyactions"><button data-action="backupnow">Back up now</button></div>`;
 }
 
 function cloneRecoveryValue(value){
@@ -7614,7 +7728,7 @@ async function restoreRecoverySnapshot(snapshot){
   const profile = currentProfile();
   const account = accountPerson();
   state.client = profile.clients.includes(state.client) ? state.client : (profile.clients[0] || account.name || '');
-  state.date = clampIso(state.date || todayIso(), profile.dateMin, profile.dateMax);
+  state.date = state.date || todayIso();
   state.trendStart = profile.dateMin;
   state.trendEnd = profile.dateMax;
   state.exportStart = profile.dateMin;
@@ -8046,64 +8160,86 @@ function lastDayOfMonth(iso){
   return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
 }
 
+function daysBetweenIso(a, b){
+  const da = dateFromIso(a), db = dateFromIso(b);
+  return Math.round((Date.UTC(db.getFullYear(), db.getMonth(), db.getDate()) - Date.UTC(da.getFullYear(), da.getMonth(), da.getDate())) / 86400000);
+}
+
+// Builds the sessions a "repeat the month" would add, without touching anything.
+// The routine repeats the most recent four weeks of the plan (28 days keeps every
+// weekday aligned), starting on `start` (today) and running one month. Days that
+// already have a workout are never overwritten, so old and future plan data stay.
+function planRepeatPreview(profileId, start){
+  const plan = CUSTOM_PLAN[profileId];
+  const profile = PROFILES[profileId];
+  const lastDay = [profile.dateMax, addDays(start, -1)].sort()[0];
+  let srcStart = addDays(lastDay, -27);
+  const hasAny = (from, to) => { for(let d = from; d <= to; d = addDays(d, 1)) if(getSessionTemplate(profileId, d)) return true; return false; };
+  if(!hasAny(srcStart, lastDay)){
+    // Nothing in the last four weeks: fall back to the most recent four weeks that have workouts.
+    let d = lastDay, found = '';
+    while(d >= profile.dateMin){ if(getSessionTemplate(profileId, d)){ found = d; break; } d = addDays(d, -1); }
+    if(!found) return null;
+    srcStart = addDays(found, -27);
+  }
+  const end = addDays(addMonths(start, 1), -1);
+  const sessions = {};
+  for(let d = start; d <= end; d = addDays(d, 1)){
+    if(getSessionTemplate(profileId, d)) continue;
+    const off = ((daysBetweenIso(srcStart, d) % 28) + 28) % 28;
+    const src = getSessionTemplate(profileId, addDays(srcStart, off));
+    if(!src) continue;
+    const tpl = JSON.parse(JSON.stringify(src));
+    tpl.day = weekdayName(d);
+    tpl.kind = 'repeated';
+    tpl.sourceTitle = 'Repeated from prior month';
+    sessions[d] = tpl;
+  }
+  return {start, end, sessions, srcStart, srcEnd: addDays(srcStart, 27)};
+}
+
+function addMonths(iso, n){
+  const d = dateFromIso(iso);
+  const day = d.getDate();
+  const r = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
+  r.setDate(Math.min(day, last));
+  return isoDate(r);
+}
+
 async function repeatPlanNextMonth(){
   const profile = currentProfile();
-  const byDay = {};
-  let d = profile.dateMin;
-  while(d <= profile.dateMax){
-    const tpl = getSessionTemplate(state.profile, d);
-    if(tpl){
-      const day = weekdayName(d);
-      if(!byDay[day]) byDay[day] = [];
-      byDay[day].push(JSON.parse(JSON.stringify(tpl)));
-    }
-    d = addDays(d, 1);
-  }
-  if(!Object.keys(byDay).length){
-    showToast('No routine found to repeat.');
+  ensureEditablePlan(state.profile);
+  const start = todayIso();
+  const preview = planRepeatPreview(state.profile, start);
+  const count = preview ? Object.keys(preview.sessions).length : 0;
+  if(!preview || !count){
+    showToast(preview ? 'Every day in the next month already has a workout.' : 'No routine found to repeat.');
     return;
   }
   const ok = await showConfirmDialog({
-    title: 'Repeat Next Month',
-    message: 'Repeat this routine for the following month? Logged workout data will not be copied.',
+    title: 'Repeat Routine',
+    message: `Repeat your last four weeks as new workouts from today (${fmtShortDate(preview.start)}) through ${fmtShortDate(preview.end)}? ${count} workouts will be added. Nothing you have logged or planned is changed or removed.`,
     confirmText: 'Repeat Routine'
   });
   if(!ok) return;
+  try{ await runAutoBackupIfDue(true, 'before-repeat'); }catch(e){}
 
-  const start = firstDayNextMonth(profile.dateMax);
-  const end = lastDayOfMonth(start);
-  const nextSessions = {};
-  const counts = {};
-  d = start;
-  while(d <= end){
-    const day = weekdayName(d);
-    if(byDay[day] && byDay[day].length){
-      counts[day] = (counts[day] || 0) + 1;
-      const src = byDay[day][Math.min(counts[day] - 1, byDay[day].length - 1)];
-      const tpl = JSON.parse(JSON.stringify(src));
-      tpl.day = day;
-      tpl.kind = 'repeated';
-      tpl.sourceTitle = 'Repeated from prior month';
-      nextSessions[d] = tpl;
-    }
-    d = addDays(d, 1);
-  }
-
-  applyCustomPlan(state.profile, {
-    source: `Repeated from ${profile.dateMin} to ${profile.dateMax}`,
-    clients: profile.clients.slice(),
-    days: Object.keys(byDay),
-    hasStretchTab: profile.hasStretchTab,
-    dateMin: start,
-    dateMax: end,
-    sessions: nextSessions,
-    stretches: (currentPlan() && currentPlan().stretches) || APPDATA.stretches || []
-  });
-  state.date = start;
+  const plan = CUSTOM_PLAN[state.profile];
+  const merged = {
+    ...plan,
+    source: plan.source || `Repeated from ${preview.srcStart} to ${preview.srcEnd}`,
+    days: mergeUniqueLists(plan.days || [], Object.values(preview.sessions).map(t => t.day)),
+    dateMin: [plan.dateMin, preview.start].filter(Boolean).sort()[0],
+    dateMax: [plan.dateMax, preview.end].filter(Boolean).sort().slice(-1)[0],
+    sessions: {...(plan.sessions || {}), ...preview.sessions}
+  };
+  applyCustomPlan(state.profile, merged);
+  state.date = todayIso();
   state.tab = 'plan';
   scheduleSave();
   render();
-  showToast('Next month routine created.');
+  showToast(`Added ${count} workouts from today to ${fmtShortDate(preview.end)}.`);
 }
 
 // ---- Import: parse tracker workbooks into app plans + any existing logs ----

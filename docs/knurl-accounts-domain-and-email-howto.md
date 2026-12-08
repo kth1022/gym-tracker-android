@@ -5,8 +5,9 @@ they need your accounts and a small purchase. Do this guide top to bottom, then 
 results into rows 5 and 6 of the planner
 ([knurl-accounts-planner.html](knurl-accounts-planner.html)).
 
-Current prices, free-tier limits and menu names change. Where this guide gives a number or a
-button name, confirm it on the provider's page before you pay.
+Figures and menu names below were checked against the providers' own pages on 2026-12-07.
+Anything marked *(third-party)* came from a review site, not the provider, so confirm it at
+checkout. Prices and limits change.
 
 **What you will end up with**
 
@@ -18,9 +19,22 @@ button name, confirm it on the provider's page before you pay.
 | Sender address | `no-reply@mail.example.com` | Row 6 |
 | Email provider API key | (secret) | Secure input, never chat |
 
-**Time:** about 45 minutes, most of it waiting for DNS to update. **Cost:** a domain is
-typically around ten dollars a year. The email provider's free tier is normally enough for a
-family, because Knurl only sends a login link and an occasional notice. Check the limits.
+**Time:** about 45 minutes, most of it waiting for DNS to update. **Cost:** about
+$10 to $12 a year for the domain *(third-party)*, and $0 for email on Resend's free plan.
+
+## Recommendation
+
+| Choice | Pick | Why |
+|--------|------|-----|
+| Domain | Buy a new `.com` at Cloudflare Registrar | Sold at cost with no renewal markup per Cloudflare. DNS is already where the tunnel needs it. About $10 to $12 a year *(third-party)*. |
+| API hostname | `api.<domain>` | One purpose, no bare domain. |
+| Email provider | **Resend, free plan** | 3,000 emails a month, 100 a day, 3 domains, a sending-only API key limited to one domain. A family sends a few emails a month, so the caps are far away. |
+| Sender | `no-reply@mail.<domain>`, display name `Knurl` | A subdomain keeps email records and reputation separate. |
+
+Start on the free plan. Move to Resend Pro ($20 a month) only if Knurl ever opens to many
+users. Skip Amazon SES (new accounts start in a sandbox, AWS changed its SES pricing plans in
+July 2026, and it is more setup than a family needs) and skip Postmark's free plan (100 emails
+a month, then sending stops, which would lock people out of login).
 
 ---
 
@@ -49,7 +63,9 @@ already in the right place.
 2. Go to **Domain Registration** (named *Register Domains* or *Domains* in the menu), search a
    name, and buy it. Cloudflare sells at wholesale cost with no renewal markup. Not every
    ending is offered.
-3. Leave auto-renew on. A lapsed domain breaks login links and, worse, can be bought by someone
+3. Expect about $10 to $12 a year for a `.com` *(third-party; Cloudflare's own pages say
+   only that renewals are at or below registry and ICANN cost)*. Check the price at checkout.
+4. Leave auto-renew on. A lapsed domain breaks login links and, worse, can be bought by someone
    else.
 
 Pick a name that is short, neutral and not tied to one person, because family and testers will
@@ -57,7 +73,7 @@ see it in emails. Avoid putting your full name or address in it.
 
 ### 1.2 Check DNS is on Cloudflare
 
-Open the domain in the Cloudflare dashboard and choose **DNS**. If you bought it at Cloudflare
+Open the domain in the Cloudflare dashboard and go to the **DNS Records** page. If you bought it at Cloudflare
 this is already true. A status of *Active* under the domain overview means Cloudflare answers
 for it.
 
@@ -81,6 +97,14 @@ Use a dedicated subdomain for the API:
 
 Keep it single purpose. Do not use the bare domain. Do not create the DNS record yet. The
 tunnel setup in plan step 4 will create it, and creating it by hand now would point at nothing.
+
+For reference, Cloudflare's current dashboard path for that later step is **Networking >
+Tunnels > Create a tunnel**, then on the tunnel's **Routes** tab **Add route > Published
+application**, where you pick the subdomain and domain and enter the local service URL. The
+domain must already be on Cloudflare. Use a single-level subdomain such as `api.example.com`,
+because Cloudflare says a multi-level subdomain needs an Advanced Certificate. I could not
+confirm from Cloudflare's own docs that tunnels are free on every plan, so confirm that on the
+create-tunnel screen before relying on it. Third-party sources say they are.
 
 ### 1.5 Write it down
 
@@ -123,14 +147,18 @@ All of these send over an API and need you to prove you own the sending domain. 
 
 | Provider | Good for |
 |----------|----------|
-| Resend | Simplest setup and a clean TypeScript API. My default pick. |
-| Postmark | Strong reputation for fast, reliable login and receipt emails. |
-| Brevo | Generous free allowance, a heavier interface. |
-| Amazon SES | Cheapest at scale, more setup, new accounts start in a sandbox. |
+| Provider | Free plan | Paid entry | Verdict |
+|----------|-----------|------------|---------|
+| **Resend** | 3,000 emails a month, capped at 100 a day, 3 domains, 30-day log retention, 10 requests a second | Pro $20 a month for 50,000 emails, 10 domains, no daily cap | **Pick this.** Simple setup, domain-restricted sending keys. |
+| Postmark | 100 emails a month, hard stop at the limit | Basic about $15 for 10,000 *(third-party)* | Great reputation, but the free plan is too small for login links. |
+| Brevo | 300 emails a day, "Sent with Brevo" footer on free plan emails | Paid tiers vary by source | Works, heavier interface, footer on login emails is unattractive. |
+| Amazon SES | No longer a SES-specific free tier for new accounts per AWS; new accounts start in a sandbox | $0.10 per 1,000 on pay-as-you-go; new bundled plans since 2026-07-21 | Overkill for a family. |
 
-If you have no preference, choose **Resend**. Whichever you pick, confirm on its pricing page
-that the free tier covers a few hundred emails a month and that it allows magic-link
-(transactional) mail.
+Resend's pages treat user-triggered mail such as password resets as transactional and covered
+by the free quota. They do not name login links specifically, but nothing excludes them.
+
+Resend's daily cap resets at midnight UTC. If Knurl ever sent more than 100 login emails in
+one day the rest would be refused, so keep that in mind when we design rate limits.
 
 ### 2.2 Create the account
 
@@ -144,21 +172,22 @@ Send from a subdomain such as `mail.<your-domain>` instead of the bare domain. T
 email reputation and DNS records separate from anything else on the domain, and it avoids
 clashing with existing mail records.
 
-1. In the provider's dashboard choose **Domains > Add domain** and enter
-   `mail.<your-domain>`.
-2. The provider shows a short list of DNS records, usually:
-   - **SPF**: a `TXT` record saying which servers may send.
-   - **DKIM**: one or more `CNAME` or `TXT` records that sign each message.
-   - Sometimes an `MX` record for bounce handling, on the same subdomain only.
-3. In Cloudflare open **DNS > Records > Add record** and enter each one exactly as shown.
-   Copy and paste, because one wrong character fails verification.
-4. For any `CNAME` you add for email, set the proxy to **DNS only** (grey cloud). The orange
-   cloud breaks DKIM.
-5. Back in the provider, press **Verify**. It can pass within minutes or take hours. When every
-   record shows verified, the domain is ready.
+1. In the Resend dashboard open the **Domains** page and click **Add Domain**. Enter
+   `mail.<your-domain>`. Resend itself recommends a subdomain over the root domain.
+2. Open the **Records** tab for the domain. Resend lists the records to add, as `TXT` and
+   `MX` or `CNAME` records for SPF and DKIM. The exact names and values are generated for you
+   and must be copied exactly.
+3. In Cloudflare go to the **DNS Records** page, choose **Add record**, pick the **Type**,
+   fill in the fields from Resend, and **Save**. Copy and paste, because one wrong character
+   fails verification.
+4. Set **Proxy status** to **DNS only** for any email `CNAME`. Resend's docs say proxying (the
+   orange cloud) prevents verification from completing.
+5. Back in Resend, wait for the domain to verify. Resend says it often verifies within 15
+   minutes and can occasionally take up to 72 hours. After 72 hours press **Restart
+   verification**.
 
-Optional but recommended: add a `DMARC` record so receivers know what to do with spoofed mail.
-In Cloudflare add a `TXT` record named `_dmarc.<your-domain>` with a value such as:
+Then add a `DMARC` record. Resend says to do this after the domain verifies. In Cloudflare add
+a `TXT` record named `_dmarc` (shown as `_dmarc.<your-domain>`) with a value such as:
 
 ```
 v=DMARC1; p=none; rua=mailto:<an address you read>
@@ -178,8 +207,9 @@ replies to reach you, set a `Reply-To` on a mailbox you already read, and keep t
 
 ### 2.5 Create the API key (securely)
 
-1. In the provider's dashboard create an API key limited to **sending only**, named
-   `knurl-api`.
+1. In the Resend dashboard create an API key named `knurl-api` with **Sending access**, and
+   restrict it to your `mail.<your-domain>` domain. Resend allows the domain restriction only
+   with sending access. You can edit the permission and domain later in the dashboard.
 2. **Do not paste it into chat or into a file in the repo.** When we reach implementation I
    will request it through the secure input prompt, which stores it where only the API reads
    it. The plan's secret table lists this as a sending-only credential.
@@ -187,7 +217,7 @@ replies to reach you, set a `Reply-To` on a mailbox you already read, and keep t
 
 ### 2.6 Prove it works
 
-1. Use the provider's **Send test email** or a one-line API call to send a message from
+1. Use Resend's test send or a one-line API call to send a message from
    `no-reply@mail.<your-domain>` to your own Gmail.
 2. In Gmail open the message, choose **Show original**, and confirm these three lines say
    `PASS`:

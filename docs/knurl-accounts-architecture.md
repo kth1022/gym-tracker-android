@@ -6,7 +6,9 @@ production account creation yet.
 
 An interactive version with the decisions as a fill-in form is in
 [knurl-accounts-planner.html](knurl-accounts-planner.html). Open it in a browser, answer, and
-export; answers save in the browser between visits.
+export; answers save in the browser between visits. Decisions 5 and 6 (domain, hostname, email
+provider) have a step-by-step guide in
+[knurl-accounts-domain-and-email-howto.md](knurl-accounts-domain-and-email-howto.md).
 
 For the operator setup sequence, see
 [knurl-accounts-cloud-recovery-guide.md](knurl-accounts-cloud-recovery-guide.md).

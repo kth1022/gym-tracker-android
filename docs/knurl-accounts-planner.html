@@ -140,8 +140,8 @@ const DECISIONS = [
   [2,'API runtime and deployment','TypeScript on Node in a container, deployed as a TrueNAS custom app, next to PostgreSQL. The repo already has a TypeScript API under cloudflare/.','Proposed'],
   [3,'Database and snapshot storage','PostgreSQL for accounts, devices, sessions, consents and snapshot metadata. Encrypted snapshot files in a dedicated dataset, not database rows.','Doc'],
   [4,'Public access','Cloudflare Tunnel to one dedicated hostname. No TrueNAS port opened. Tailscale stays admin-only.','Doc'],
-  [5,'Hostname and domain','Which domain, and what hostname, for example api.<your-domain>?','',true,'e.g. api.example.com'],
-  [6,'Email provider and sender','A transactional provider (not a self-hosted mail server) and a sender address on your domain, such as no-reply@<your-domain>.','Doc (provider type)',true,'Provider and sender address']]},
+  [5,'Hostname and domain','Which domain, and what hostname, for example api.<your-domain>? How-to: knurl-accounts-domain-and-email-howto.md, Part 1.','',true,'e.g. api.example.com'],
+  [6,'Email provider and sender','A transactional provider (not a self-hosted mail server) and a sender address on your domain, such as no-reply@<your-domain>. How-to: knurl-accounts-domain-and-email-howto.md, Part 2.','Doc (provider type)',true,'Provider and sender address']]},
  {sec:'B. Privacy and security', items:[
   [7,'Encryption','Server-managed envelope encryption: one key per account, wrapped by a service key kept in Vaultwarden, never in Git. The operator could technically decrypt snapshots. Client-side encryption is a later upgrade.','Doc'],
   [8,'Who can read production data','Only you. No one else gets database or storage access.','Proposed'],

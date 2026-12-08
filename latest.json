@@ -1,9 +1,9 @@
 {
-  "versionCode": 41,
-  "versionName": "1.11",
+  "versionCode": 43,
+  "versionName": "1.12",
   "channel": "public",
-  "apkUrl": "https://github.com/kth1022/gym-tracker-android/releases/download/v1.11/gym_tracker_v1_11_code41_debug.apk",
-  "sha256": "8477A256C0A09FCE39824D6A44CF11902AADA082D5E5D7B59B43F8BFF8F42742",
-  "size": 3965835,
-  "releaseNotes": "Adds circuit training: named circuits per day with rounds, exercise time, exercise rest and round rest; reusable circuit templates; circuit plan import/export; a landscape full-screen timer with a three-second countdown and a long go alarm; and a compact four-button layout for timed-exercise rows. Fixes plan and recovery-snapshot imports from the Android file picker and the circuit wizard's Next button."
+  "apkUrl": "https://github.com/kth1022/gym-tracker-android/releases/download/v1.12/gym_tracker_v1_12_code43_debug.apk",
+  "sha256": "FC3B904AD9E6604F26FA851650F8BB27B3F333D7A0D477C855EE96C1E3805B5D",
+  "size": 3970179,
+  "releaseNotes": "Repeat routine now adds your last four weeks of workouts starting today and running one month, and it never removes or changes anything already in your plan or logs. The Today button always goes to today so you can log the current day. New Automatic backup on the You tab saves a recovery snapshot on a schedule you choose (daily, weekly, monthly or never), with a Back up now button."
 }

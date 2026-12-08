@@ -132,7 +132,7 @@ if it is not above the published release. See `docs/release-checklist.md`.
   - Priority: medium
   - Shipped: v1.10
 
-## Planned For Next Update (1.12, in tester)
+## Completed In v1.12
 
 - [#54](https://github.com/kth1022/gym-tracker-android/issues/54) Repeat no longer replaces the plan, jumps to a future month, or strands Today. It adds the last four weeks from today for one month, skips days that already have a workout, and the Today button always reaches today.
 - [#55](https://github.com/kth1022/gym-tracker-android/issues/55) Automatic recovery backup: You tab > Automatic backup (Daily / Weekly / Monthly / Never, Back up now). Files go to Downloads/Knurl/AutoBackups, newest 8 kept. A backup is also taken before Repeat.

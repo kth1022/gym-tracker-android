@@ -4,6 +4,10 @@ Status: active planning. This document defines the recommended first implementat
 boundary for backlog issues #42-#49. It is not a deployment guide and does not authorize
 production account creation yet.
 
+An interactive version with the decisions as a fill-in form is in
+[knurl-accounts-planner.html](knurl-accounts-planner.html). Open it in a browser, answer, and
+export; answers save in the browser between visits.
+
 For the operator setup sequence, see
 [knurl-accounts-cloud-recovery-guide.md](knurl-accounts-cloud-recovery-guide.md).
 

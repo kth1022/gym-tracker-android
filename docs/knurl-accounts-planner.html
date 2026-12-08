@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knurl Accounts Planner</title>
+<style>
+:root{--bg:#14161a;--card:#1d2026;--card2:#252932;--line:#333844;--txt:#e8eaee;--mut:#9aa1ad;--acc:#f0a63a;--ok:#4cc38a;--chg:#5aa9ff;--need:#ff7a6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px 14px 120px}
+h1{font-size:1.5rem;margin:6px 0}
+h2{font-size:1.15rem;margin:26px 0 8px;color:var(--acc)}
+p,li{color:#cfd3da}
+.mut{color:var(--mut);font-size:.9rem}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.prog{height:10px;background:var(--card2);border-radius:6px;overflow:hidden;margin-top:6px}
+.prog>i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.stats{display:flex;gap:12px;flex-wrap:wrap;font-size:.9rem;margin-top:6px}
+.stats b{color:var(--txt)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button,.btn{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 13px;font:inherit;font-size:.92rem;cursor:pointer}
+button.primary{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0 14px}
+details>summary{cursor:pointer;padding:12px 0;font-weight:600}
+details[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+details .body{padding-bottom:12px}
+.sec{margin-top:22px}
+.sec>h3{font-size:1rem;margin:0 0 8px;color:var(--txt);border-left:4px solid var(--acc);padding-left:8px}
+.d{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.d.accepted{border-left-color:var(--ok)}
+.d.changed{border-left-color:var(--chg)}
+.d.needs{border-left-color:var(--need)}
+.d .top{display:flex;gap:10px;align-items:baseline}
+.d .num{color:var(--mut);font-variant-numeric:tabular-nums;min-width:1.8em}
+.d .q{font-weight:600}
+.d .rec{margin:6px 0 4px;color:#cfd3da}
+.tag{display:inline-block;font-size:.72rem;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-left:6px;vertical-align:middle}
+.tag.need{color:var(--need);border-color:var(--need)}
+.choice{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.choice label{display:flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.choice input{accent-color:var(--acc)}
+textarea,input[type=text],input[type=date]{width:100%;background:#101216;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
+textarea{min-height:64px;resize:vertical}
+.flag{color:var(--need);font-size:.85rem;margin-top:4px}
+.signoff{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:20px}
+.signoff label.cb{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+@media(max-width:560px){.row2{grid-template-columns:1fr}}
+.ready{margin-top:14px;padding:12px;border-radius:10px;background:#1b2b22;border:1px solid var(--ok);color:var(--ok);display:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--acc);color:#1a1200;padding:10px 16px;border-radius:99px;font-weight:600;display:none;z-index:9}
+code{background:#101216;padding:1px 5px;border-radius:5px;font-size:.88em}
+.flow{background:#101216;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:.85rem;color:#cfd3da;white-space:pre}
+@media print{.bar,.btns,.toast{display:none}body{background:#fff;color:#000}.d,details,.signoff{border-color:#999;background:#fff}p,li,.d .rec{color:#000}h2{color:#000}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Knurl Accounts and Cloud Recovery</h1>
+<p class="mut">Interactive planner for backlog issues #42&ndash;#49. It combines the architecture plan and the decision sheet. Answers save in this browser automatically, so you can come back and update them. Use Export to hand the result to Claude.</p>
+
+<div class="bar">
+  <div class="stats"><span>Resolved <b id="sResolved">0</b>/<b id="sTotal">0</b></span><span>Accepted <b id="sAcc">0</b></span><span>Changed <b id="sChg">0</b></span><span>Needs you <b id="sNeed">0</b></span><span id="sSaved" class="mut"></span></div>
+  <div class="prog"><i id="progBar"></i></div>
+</div>
+
+<div class="btns">
+  <button class="primary" id="bAcceptAll">Accept all recommended</button>
+  <button id="bExportMd">Export Markdown</button>
+  <button id="bCopy">Copy summary</button>
+  <button id="bSave">Save JSON</button>
+  <button id="bLoad">Load JSON</button>
+  <button id="bReset">Reset</button>
+  <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+</div>
+
+<h2>The plan in brief</h2>
+<details open><summary>What we are building (MVP)</summary><div class="body">
+<p>Knurl stays fully usable without an account. An account only adds optional recovery and notification services.</p>
+<ol>
+<li>The user creates an account or continues locally.</li>
+<li>The user explicitly turns on cloud recovery.</li>
+<li>Knurl makes a versioned recovery snapshot and uploads an encrypted copy.</li>
+<li>A fresh install signs in, sees the latest snapshot date and size, and confirms a restore.</li>
+<li>Restore replaces local data only after confirmation, with a local safety snapshot taken first.</li>
+</ol>
+<p>The first release does <b>not</b> sync every edit between devices. Snapshot upload and restore are simpler and solve the recovery problem that started this project.</p>
+</div></details>
+<details><summary>Login: email magic links</summary><div class="body">
+<ul><li>No password database. Email verification is part of login. The same verified email can receive release and issue notifications.</li>
+<li>Short-lived access tokens, rotating refresh tokens, and a revocable record per installation.</li>
+<li>Local-only users are never forced to give an email.</li>
+<li>The API rate-limits login requests, expires links, blocks token reuse, and never reveals whether an email is registered.</li></ul>
+</div></details>
+<details><summary>Where it runs</summary><div class="body">
+<div class="flow">Knurl Android -> Cloudflare Tunnel -> HomeOps Knurl API -> PostgreSQL + snapshot storage</div>
+<ul><li>Cloudflare Tunnel gives HTTPS with no open TrueNAS port.</li>
+<li>PostgreSQL holds accounts, devices, consents, snapshot metadata and notification records.</li>
+<li>Encrypted snapshot files live in dedicated storage, not database rows.</li>
+<li>The existing feedback relay and social Worker stay separate for the MVP. Tailscale stays the admin path.</li>
+<li>Sizing can be modest: 2 CPUs, 4 GB RAM, encrypted storage. What matters is an off-device backup.</li></ul>
+</div></details>
+<details><summary>Snapshot security</summary><div class="body">
+<ul><li>Envelope encryption: a unique key per account, each snapshot encrypted before writing, the account key wrapped by a service key held in Vaultwarden (never in Git).</li>
+<li>This allows login-based restore after reinstall, but the operator could technically decrypt snapshots. Client-side encryption is a later privacy upgrade.</li>
+<li>Each snapshot records format version, time, app version, size, checksum, encryption metadata and retention status.</li></ul>
+</div></details>
+<details><summary>Data model</summary><div class="body">
+<ul><li><code>accounts</code>, <code>devices</code>, <code>sessions</code> (hashed refresh tokens), <code>consents</code>, <code>snapshots</code>, <code>feedback_links</code>, <code>analytics_events</code>.</li>
+<li>Workout details, weights, plans and group history live only in the encrypted snapshot, never in analytics tables.</li></ul>
+</div></details>
+<details><summary>Notifications and analytics</summary><div class="body">
+<ul><li>Release and issue-closed emails go through a transactional provider. Self-hosted mail is a separate reliability project and is not recommended.</li>
+<li>GitHub webhooks are verified with a signing secret. The feedback relay records an issue number only with the user's consent. One notification per linked account per closed issue. Every email can be unsubscribed. Invalid addresses are not retried.</li>
+<li>Analytics are opt-in, separate from recovery consent, and carry outcome categories only, never names, emails, workouts, weights, reps or group members.</li></ul>
+</div></details>
+<details><summary>Build order after approval</summary><div class="body">
+<ol><li>Private local API and database with health checks.</li><li>Account and device endpoints with magic-link login.</li><li>Consent and snapshot metadata endpoints.</li><li>Encrypted snapshot upload, list, delete and restore authorization.</li><li>Android account and restore screens behind an opt-in setting.</li><li>Release and GitHub issue notification jobs.</li><li>Opt-in analytics and a small admin dashboard.</li><li>Test backup restore, device revocation, account deletion and offline behavior before inviting users.</li></ol>
+</div></details>
+
+<h2>Decisions</h2>
+<p class="mut">Each row has a recommended default. Choose <b>Accept</b> to take it, or <b>Change</b> and write your answer. Rows marked <span class="tag need">Needs you</span> need information only you have.</p>
+<div id="decisions"></div>
+
+<div class="signoff">
+  <b>Sign-off</b>
+  <label class="cb"><input type="checkbox" id="so1"><span>All decisions are accepted or changed as marked above.</span></label>
+  <label class="cb"><input type="checkbox" id="so2"><span>I approve starting implementation at step 1 of the build order: a private local API and database with health checks, nothing public yet.</span></label>
+  <div class="row2"><div><div class="mut">Approved by</div><input type="text" id="soName"></div><div><div class="mut">Date</div><input type="date" id="soDate"></div></div>
+  <div class="ready" id="ready">Everything is resolved and signed off. Export the Markdown (or Save JSON), then tell Claude to start on accounts.</div>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DECISIONS = [
+ {sec:'A. Blocks everything else', items:[
+  [1,'Login method','Email magic links, no passwords. Passkeys later. Local-only use never requires an email.','Doc'],
+  [2,'API runtime and deployment','TypeScript on Node in a container, deployed as a TrueNAS custom app, next to PostgreSQL. The repo already has a TypeScript API under cloudflare/.','Proposed'],
+  [3,'Database and snapshot storage','PostgreSQL for accounts, devices, sessions, consents and snapshot metadata. Encrypted snapshot files in a dedicated dataset, not database rows.','Doc'],
+  [4,'Public access','Cloudflare Tunnel to one dedicated hostname. No TrueNAS port opened. Tailscale stays admin-only.','Doc'],
+  [5,'Hostname and domain','Which domain, and what hostname, for example api.<your-domain>?','',true,'e.g. api.example.com'],
+  [6,'Email provider and sender','A transactional provider (not a self-hosted mail server) and a sender address on your domain, such as no-reply@<your-domain>.','Doc (provider type)',true,'Provider and sender address']]},
+ {sec:'B. Privacy and security', items:[
+  [7,'Encryption','Server-managed envelope encryption: one key per account, wrapped by a service key kept in Vaultwarden, never in Git. The operator could technically decrypt snapshots. Client-side encryption is a later upgrade.','Doc'],
+  [8,'Who can read production data','Only you. No one else gets database or storage access.','Proposed'],
+  [9,'Server unavailable','The app keeps working fully offline. Cloud recovery is optional and never blocks logging.','Proposed'],
+  [10,'Account deletion','Deleting an account deletes its snapshots, devices, sessions and consents immediately, with a confirmation step.','Proposed']]},
+ {sec:'C. Snapshots and restore', items:[
+  [11,'Upload mode','Manual "Back up now", plus an optional automatic weekly backup that is off by default. (1.12 already has a local automatic backup with daily, weekly, monthly or never; cloud upload could reuse that schedule.)','Proposed'],
+  [12,'Retention','Latest snapshot plus 4 older ones. Older ones are removed automatically.','Proposed'],
+  [13,'Maximum snapshot size','10 MB per snapshot. Your current snapshot is about 1.1 MB, so this has plenty of room.','Proposed'],
+  [14,'Restore behavior','Replace local data only, no merge. Show the snapshot date and size, require confirmation, and take a local safety snapshot first.','Doc'],
+  [15,'Multi-device conflicts','No live sync. Restore always replaces. The newest snapshot is offered first.','Doc']]},
+ {sec:'D. Notifications', items:[
+  [16,'Release emails','Opt-in. Only major and migration-required releases, not every update.','Proposed'],
+  [17,'GitHub issue closure emails','Opt-in per feedback submission. At most one email per linked issue.','Doc'],
+  [18,'Unsubscribe and bounces','Every email has an unsubscribe link. Invalid addresses are recorded and not retried.','Doc']]},
+ {sec:'E. Analytics', items:[
+  [19,'Include analytics in the first release','No. Ship accounts and recovery first, add analytics after.','Proposed'],
+  [20,'Event allowlist, if included','App opened and version, update check/download/install result, plan import result, snapshot upload/restore result, feedback submission result. Outcome categories only.','Doc'],
+  [21,'Never collected','Names, emails, workout history, exercise names, weights, reps, group members, raw recovery data.','Doc'],
+  [22,'Opt-in wording and retention','Separate from the recovery consent. Can be turned off later, which deletes the anonymous ID. Suggested retention: 12 months.','Doc and Proposed']]},
+ {sec:'F. Before inviting users', items:[
+  [23,'Backups','Nightly off-device backup of PostgreSQL and the snapshot dataset.','Doc'],
+  [24,'Restore test','Restore a backup to a clean machine and recover a real snapshot before any user is invited.','Doc'],
+  [25,'Monitoring','Health check and an alert to your phone when the API or backup fails.','Proposed'],
+  [26,'Rollout','Family and testers only first, through tester builds. The release cycle still applies to every Android change.','Proposed']]}
+];
+const ALL = DECISIONS.flatMap(s => s.items.map(i => ({n:i[0],q:i[1],rec:i[2],src:i[3],needs:!!i[4],ph:i[5]||'',sec:s.sec})));
+const KEY = 'knurl-accounts-planner-v1';
+let S = load();
+
+function blank(){ return {d:{}, so1:false, so2:false, name:'', date:'', updated:''}; }
+function load(){ try{ return Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)||'{}')); }catch(e){ return blank(); } }
+function persist(){ S.updated = new Date().toISOString(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} document.getElementById('sSaved').textContent = 'Saved ' + new Date().toLocaleTimeString(); }
+function ent(n){ return S.d[n] || (S.d[n] = {c:'', t:'', note:''}); }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function resolved(x){ const e = S.d[x.n] || {}; if(x.needs) return !!(e.t||'').trim(); if(e.c === 'accept') return true; if(e.c === 'change') return !!(e.t||'').trim(); return false; }
+
+function build(){
+  const host = document.getElementById('decisions'); host.innerHTML = '';
+  DECISIONS.forEach(sec => {
+    const div = document.createElement('div'); div.className = 'sec';
+    div.innerHTML = `<h3>${esc(sec.sec)}</h3>`;
+    ALL.filter(x => x.sec === sec.sec).forEach(x => {
+      const e = ent(x.n);
+      const card = document.createElement('div'); card.className = 'd'; card.id = 'd' + x.n;
+      card.innerHTML = `<div class="top"><span class="num">${x.n}</span><div style="flex:1"><div class="q">${esc(x.q)}${x.needs?'<span class="tag need">Needs you</span>':''}${x.src?`<span class="tag">${esc(x.src)}</span>`:''}</div>
+        <div class="rec"><b>${x.needs?'Question':'Recommended'}:</b> ${esc(x.rec)}</div>
+        ${x.needs?'':`<div class="choice"><label><input type="radio" name="c${x.n}" value="accept"> Accept</label><label><input type="radio" name="c${x.n}" value="change"> Change</label></div>`}
+        <textarea data-t="${x.n}" placeholder="${x.needs?esc(x.ph):'Your answer instead of the recommendation'}" style="display:none"></textarea>
+        <input type="text" data-note="${x.n}" placeholder="Optional note" style="margin-top:6px">
+        <div class="flag" id="f${x.n}"></div></div></div>`;
+      div.appendChild(card);
+      const radios = card.querySelectorAll('input[type=radio]');
+      radios.forEach(r => { r.checked = e.c === r.value; r.addEventListener('change', () => { ent(x.n).c = r.value; persist(); refresh(); }); });
+      const ta = card.querySelector('textarea'); ta.value = e.t || '';
+      ta.addEventListener('input', () => { ent(x.n).t = ta.value; persist(); refresh(); });
+      const nt = card.querySelector('[data-note]'); nt.value = e.note || '';
+      nt.addEventListener('input', () => { ent(x.n).note = nt.value; persist(); });
+    });
+    host.appendChild(div);
+  });
+  const set = (id, k) => { const el = document.getElementById(id); if(k === 'v') return; };
+  document.getElementById('so1').checked = !!S.so1; document.getElementById('so2').checked = !!S.so2;
+  document.getElementById('soName').value = S.name || ''; document.getElementById('soDate').value = S.date || '';
+  refresh();
+}
+
+function refresh(){
+  let r = 0, a = 0, c = 0, nd = 0;
+  ALL.forEach(x => {
+    const e = S.d[x.n] || {}, card = document.getElementById('d' + x.n); if(!card) return;
+    const done = resolved(x);
+    const ta = card.querySelector('textarea');
+    ta.style.display = (x.needs || e.c === 'change') ? 'block' : 'none';
+    card.className = 'd' + (x.needs ? (done ? ' changed' : ' needs') : (e.c === 'accept' ? ' accepted' : e.c === 'change' ? ' changed' : ''));
+    const f = document.getElementById('f' + x.n);
+    f.textContent = (!done && (x.needs || e.c === 'change')) ? 'An answer is needed here.' : '';
+    if(done) r++;
+    if(x.needs){ if(!done) nd++; else c++; } else if(e.c === 'accept') a++; else if(e.c === 'change') c++;
+  });
+  document.getElementById('sTotal').textContent = ALL.length;
+  document.getElementById('sResolved').textContent = r;
+  document.getElementById('sAcc').textContent = a;
+  document.getElementById('sChg').textContent = c;
+  document.getElementById('sNeed').textContent = ALL.filter(x => x.needs && !resolved(x)).length;
+  document.getElementById('progBar').style.width = (r / ALL.length * 100) + '%';
+  const signed = S.so1 && S.so2 && (S.name || '').trim();
+  document.getElementById('ready').style.display = (r === ALL.length && signed) ? 'block' : 'none';
+}
+
+function markdown(){
+  const L = ['# Knurl Accounts: Decision Sheet (filled in)', '', `Exported ${new Date().toLocaleString()}. Resolved ${ALL.filter(resolved).length} of ${ALL.length}.`, ''];
+  DECISIONS.forEach(sec => {
+    L.push('## ' + sec.sec, '', '| # | Decision | Outcome | Answer / note |', '|---|----------|---------|---------------|');
+    ALL.filter(x => x.sec === sec.sec).forEach(x => {
+      const e = S.d[x.n] || {};
+      let out = 'UNDECIDED', ans = '';
+      if(x.needs){ out = resolved(x) ? 'ANSWERED' : 'NEEDS YOU'; ans = e.t || ''; }
+      else if(e.c === 'accept'){ out = 'ACCEPTED'; ans = x.rec; }
+      else if(e.c === 'change'){ out = 'CHANGED'; ans = e.t || ''; }
+      if(e.note) ans += (ans ? ' | Note: ' : 'Note: ') + e.note;
+      L.push(`| ${x.n} | ${x.q} | ${out} | ${String(ans).replace(/\|/g,'/').replace(/\n/g,' ')} |`);
+    });
+    L.push('');
+  });
+  L.push('## Sign-off', '', `- [${S.so1?'x':' '}] Decisions are accepted or changed as marked.`, `- [${S.so2?'x':' '}] Approved to start implementation at step 1: a private local API and database with health checks, nothing public yet.`, '', `Approved by: ${S.name || '________'}  Date: ${S.date || '________'}`, '');
+  return L.join('\n');
+}
+
+function toast(m){ const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); }
+function download(name, text, type){ const b = new Blob([text], {type}); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
+const day = () => new Date().toISOString().slice(0, 10);
+
+document.getElementById('bAcceptAll').onclick = () => { ALL.forEach(x => { if(!x.needs && !(S.d[x.n] && S.d[x.n].c)) ent(x.n).c = 'accept'; }); persist(); build(); toast('Accepted every undecided recommendation'); };
+document.getElementById('bExportMd').onclick = () => { download(`knurl-accounts-decisions-${day()}.md`, markdown(), 'text/markdown'); toast('Markdown exported'); };
+document.getElementById('bCopy').onclick = async () => { try{ await navigator.clipboard.writeText(markdown()); toast('Summary copied'); }catch(e){ download(`knurl-accounts-decisions-${day()}.md`, markdown(), 'text/markdown'); toast('Copy blocked, downloaded instead'); } };
+document.getElementById('bSave').onclick = () => { download(`knurl-accounts-planner-${day()}.json`, JSON.stringify(S, null, 2), 'application/json'); toast('JSON saved'); };
+document.getElementById('bLoad').onclick = () => document.getElementById('fileIn').click();
+document.getElementById('fileIn').onchange = e => { const f = e.target.files[0]; if(!f) return; f.text().then(t => { try{ S = Object.assign(blank(), JSON.parse(t)); persist(); build(); toast('Loaded'); }catch(err){ toast('That file is not a planner JSON'); } }); e.target.value = ''; };
+document.getElementById('bReset').onclick = () => { if(confirm('Clear every answer in this planner?')){ S = blank(); persist(); build(); toast('Cleared'); } };
+['so1','so2'].forEach(id => document.getElementById(id).addEventListener('change', e => { S[id] = e.target.checked; persist(); refresh(); }));
+document.getElementById('soName').addEventListener('input', e => { S.name = e.target.value; persist(); refresh(); });
+document.getElementById('soDate').addEventListener('input', e => { S.date = e.target.value; persist(); });
+build();
+</script>
+</body>
+</html>
